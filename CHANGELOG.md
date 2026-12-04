@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0 — device mapping, photos and optional circuit monitoring
+
+- Link fixtures to Home Assistant devices and entities; open native details and
+  search by available device/entity names.
+- Attach, replace and detach private fixture photos. Normalize images to JPEG,
+  remove EXIF metadata and keep image files out of public web directories.
+- Export/restore portable photo bundles with content-hash verification.
+- Add optional whole-circuit power and energy sensors with live readings and
+  native history/details. Fixture readings are not added to circuit readings.
+- Keep legacy directories valid and retain unavailable entity/device links.
+- Prevent duplicated fixtures from inheriting the original's device/photo links.
+- Cover photo permissions, corruption, restore, legacy loading and device/sensor
+  workflows in unit, browser and Home Assistant runtime tests.
+
 ## 0.2.0 — faster mapping and better printed labels
 
 - Add Map the house with a verification progress bar, an unchecked-circuit queue

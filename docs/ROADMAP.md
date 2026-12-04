@@ -18,6 +18,9 @@ fixture duplication, room suggestions and print templates with inch/mm widths,
 paper selection and browser-local print preferences. The items below describe
 the remaining work rather than a promise that they already exist.
 
+Version 0.3.0 additionally implements fixture/device/entity links, private local
+photos with portable exports, and optional power/energy sensors per circuit.
+
 1. **Mapping refinements.** Retain verification history, provide a dedicated
    room-by-room walkthrough, and make fixture moves between circuits easy.
    Do not infer that a smart device
@@ -26,15 +29,15 @@ the remaining work rather than a promise that they already exist.
    add exact legend height, empty writing lines, per-label font controls,
    and an offline PDF download without popup
    dependence. Test cut-to-size templates on real printers.
-3. **Home Assistant connections.** Optional area and entity pickers for fixtures.
-   Follow a light's fixture to its breaker, or show which HA devices share a
-   circuit. Permit live power sensor display with clear measurement scope.
+3. **Home Assistant connections.** Add area suggestions and a dedicated device
+   index showing which breakers serve a device. Add optional circuit history
+   charts and energy-dashboard setup guidance with clear measurement scope.
    Never confuse a measurement with a verified wiring assignment.
 4. **Panel customization.** Switchable themes, room colors with text equivalents,
    alternate numbering and DIN layouts, quad footprints, subpanel feeder links,
    notes on breaker model/protection and wire labels. Display recorded facts
    without implying electrical certification or doing undocumented load math.
-5. **Photos and labels.** Private local panel and fixture photos, a label preview,
+5. **Photos and labels.** Add panel-level photos, image captions, a label preview,
    and optional QR links back to a panel. QR access must retain Home Assistant
    authentication; never expose a household directory publicly.
 6. **Migration and accessibility.** CSV import with a preview, export to CSV,

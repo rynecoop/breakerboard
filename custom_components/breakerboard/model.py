@@ -10,6 +10,8 @@ import re
 
 MAX_BYTES = 2_000_000
 ID = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
+ENTITY_ID = re.compile(r"^[a-z_][a-z0-9_]*\.[a-z0-9_]+$")
+PHOTO_ID = re.compile(r"^[0-9a-f]{64}$")
 KINDS = {"outlet", "light", "switch", "appliance", "equipment", "other"}
 
 
@@ -77,7 +79,12 @@ def validate_document(document):
         occupied = {}
         for circuit in panel["circuits"]:
             _keys(circuit, {"id", "slot", "poles", "tandem", "amps", "name",
-                            "notes", "verified", "fixtures"})
+                            "notes", "verified", "fixtures"}, {"power_entity_id", "energy_entity_id"})
+            for field in ("power_entity_id", "energy_entity_id"):
+                if field in circuit:
+                    _text(circuit[field], field, 255)
+                    _check(not circuit[field] or (ENTITY_ID.fullmatch(circuit[field])
+                           and circuit[field].startswith("sensor.")), "Circuit monitors must be sensor entity IDs")
             identifier(circuit["id"])
             _int(circuit["slot"], "Starting space", 1, panel["spaces"])
             _int(circuit["poles"], "Poles", 1, 3)
@@ -105,19 +112,32 @@ def validate_document(document):
             _check(isinstance(fixtures, list) and len(fixtures) <= 300,
                    "Use at most 300 fixtures per circuit")
             for fixture in fixtures:
-                _keys(fixture, {"id", "room", "name", "kind", "notes"})
+                _keys(fixture, {"id", "room", "name", "kind", "notes"},
+                      {"device_id", "entity_id", "photo_id"})
                 identifier(fixture["id"])
                 _text(fixture["room"], "Room", required=True)
                 _text(fixture["name"], "Fixture name", required=True)
                 _check(isinstance(fixture["kind"], str) and fixture["kind"] in KINDS,
                        "Unknown fixture type")
                 _text(fixture["notes"], "Fixture notes", 2000)
+                for field, pattern, maximum in (("device_id", ID, 64), ("entity_id", ENTITY_ID, 255),
+                                                ("photo_id", PHOTO_ID, 64)):
+                    if field in fixture:
+                        _text(fixture[field], field, maximum)
+                        _check(not fixture[field] or pattern.fullmatch(fixture[field]) is not None,
+                               f"Invalid {field}")
     try:
         size = len(json.dumps(document, ensure_ascii=False, allow_nan=False).encode())
     except (TypeError, ValueError) as err:
         raise InvalidDirectory("Directory is not valid JSON") from err
     _check(size <= MAX_BYTES, "Directory exceeds the 2 MB limit")
     return deepcopy(document)
+
+
+def referenced_photos(document):
+    """Only IDs, never paths or public image URLs, belong in the directory."""
+    return {f["photo_id"] for p in document["panels"] for c in p["circuits"]
+            for f in c["fixtures"] if f.get("photo_id")}
 
 
 class DirectoryRepository:

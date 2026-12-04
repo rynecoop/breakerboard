@@ -4,7 +4,7 @@ const circuit=(slot,name,amps,fixtures=[],extra={})=>({id:`c-${slot}`,slot,poles
 export const sample={schema_version:1,revision:0,panels:[{
   id:"main-panel",name:"Main panel",location:"Utility room",spaces:30,main_amps:200,
   circuits:[
-    circuit(1,"Kitchen counter",20,[fixture("f-1","Kitchen","Counter outlets","outlet")],{verified:"2026-12-01"}),
+    circuit(1,"Kitchen counter",20,[{...fixture("f-1","Kitchen","Counter outlets","outlet"),device_id:"sample-plug",entity_id:"switch.counter_plug"}],{verified:"2026-12-01",power_entity_id:"sensor.kitchen_circuit_power",energy_entity_id:"sensor.kitchen_circuit_energy"}),
     circuit(2,"Dryer",30,[fixture("f-2","Laundry","Electric dryer","appliance")],{poles:2,verified:"2026-12-01"}),
     circuit(3,"Kitchen & dining lights",15,[fixture("f-3","Kitchen","Ceiling lights","light"),fixture("f-4","Dining room","Pendant light","light")]),
     circuit(5,"Dishwasher",20,[fixture("f-5","Kitchen","Dishwasher","appliance")],{verified:"2026-12-01"}),

@@ -61,6 +61,20 @@ class ModelTests(unittest.TestCase):
             with self.assertRaises(model.InvalidDirectory):
                 model.validate_document(value)
 
+    def test_optional_device_entity_photo_and_monitor_fields(self):
+        fixture = {"id": "f-1", "room": "Office", "name": "Desk plug", "kind": "outlet", "notes": "",
+                   "device_id": "device-1", "entity_id": "switch.desk", "photo_id": "a" * 64}
+        value = document(circuit(fixtures=[fixture], power_entity_id="sensor.circuit_w", energy_entity_id="sensor.circuit_kwh"))
+        self.assertEqual(model.validate_document(value), value)
+        self.assertEqual(model.referenced_photos(value), {"a" * 64})
+        for field, invalid in (("photo_id", "../../private"), ("entity_id", "javascript:bad"), ("device_id", "path/to/device")):
+            broken = deepcopy(value)
+            broken["panels"][0]["circuits"][0]["fixtures"][0][field] = invalid
+            with self.assertRaises(model.InvalidDirectory):
+                model.validate_document(broken)
+        with self.assertRaises(model.InvalidDirectory):
+            model.validate_document(document(circuit(power_entity_id="switch.desk")))
+
 
 class MemoryStore:
     def __init__(self):

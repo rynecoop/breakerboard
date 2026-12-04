@@ -4,7 +4,7 @@
 
 A free, open-source electrical panel directory for Home Assistant. Build a visual panel, tap a breaker to document its lights and outlets, find circuits by room, and print a sheet for the panel door. No subscription, separate account, cloud service, tracking, monitoring hardware, or runtime JavaScript dependencies.
 
-**Status: 0.2.0 alpha.** The first implementation includes automated data, browser and integration checks. It still needs installation testing through HACS on real household Home Assistant systems. See [the lab checklist](docs/LAB.md) for exact validation and release gates. This project is independent of the commercial Breaker Box app and does not use its code, artwork or branding.
+**Status: 0.3.0 alpha.** The first implementation includes automated data, browser and integration checks. It still needs installation testing through HACS on real household Home Assistant systems. See [the lab checklist](docs/LAB.md) for exact validation and release gates. This project is independent of the commercial Breaker Box app and does not use its code, artwork or branding.
 
 ![BreakerBoard visual panel](docs/images/panel.png)
 
@@ -15,6 +15,9 @@ A free, open-source electrical panel directory for Home Assistant. Build a visua
 - One-, two- and three-pole circuits; multi-pole breakers occupy adjacent rows on the same side.
 - Tandem A/B circuits with independent labels, ratings, fixtures and verification dates.
 - Individual fixtures with a room, type, location/name and notes. One room can span multiple breakers.
+- Optional Home Assistant device and entity links for each fixture, with native entity details.
+- Private fixture photos, uploaded locally, resized and normalized to JPEG without EXIF metadata.
+- Optional whole-circuit power and energy sensor links, with live readings and native sensor history/details.
 - Batch-add numbered fixtures, continue room numbering across circuits, duplicate fixtures and reuse room names.
 - Guided mapping queue with progress, explicit verification and an Apply & next workflow.
 - Search by circuit name/number, room, fixture, type or notes.
@@ -27,7 +30,7 @@ A free, open-source electrical panel directory for Home Assistant. Build a visua
 - Panel-door, full-reference and large-print templates. Customize width in inches or millimeters, font size, paper size, orientation, detail and cut guides. Print / Save as PDF through the browser; long directories can span pages. Print preferences are remembered on the current browser.
 - MIT license. All shipped features are free.
 
-BreakerBoard records assignments. It does not detect connected loads, measure energy, validate electrical compatibility, calculate service capacity or operate breakers. The visual breaker handles do not indicate live state. Ratings are labels entered by the user.
+BreakerBoard records assignments and can display readings supplied by existing Home Assistant sensors. It does not detect wiring, validate electrical compatibility, calculate service capacity or operate breakers. The visual breaker handles do not indicate live state. Ratings are labels entered by the user.
 
 ## Install
 
@@ -56,7 +59,7 @@ The install ZIP uses that same `custom_components/breakerboard/` layout; extract
 Register this JavaScript module under dashboard resources:
 
 ```text
-/breakerboard_static/breakerboard.js?v=0.2.0
+/breakerboard_static/breakerboard.js?v=0.3.0
 ```
 
 Then add a manual card:
@@ -86,6 +89,48 @@ Changing a circuit assignment or adding, removing or editing mapped fixtures cle
 
 Edits remain staged until **Save changes** succeeds. Failed saves keep your work visible. If another device saves first, export your work before reloading; BreakerBoard refuses to overwrite that newer revision. Import replaces the whole directory after confirmation and remains staged until saved. Export includes staged changes.
 
+## Devices, photos and optional energy monitoring
+
+| Record | Optional connection | What it means |
+| --- | --- | --- |
+| Fixture | Home Assistant device | This physical light, outlet or equipment belongs on the recorded breaker. |
+| Fixture | Home Assistant entity | Open the native details for its light, switch, plug or sensor. |
+| Fixture | Photo | A visual reference for the specific fixture or location. |
+| Breaker | Power sensor | The existing sensor measuring the whole circuit, displayed in its own units. |
+| Breaker | Energy sensor | The existing whole-circuit energy counter, displayed as reported. |
+
+Open a circuit, expand a fixture's **Home Assistant link**, and select a device,
+an entity, or both. A known entity can fill in its owning device. Device-only
+assignments are supported. Entity and device IDs are retained if the underlying
+item is later unavailable; no reading is fabricated. Search also matches linked
+entity IDs and available device/entity names. **Duplicate fixture** intentionally
+clears its device, entity and photo links so a new outlet does not inherit the
+original's physical mapping.
+
+Device and entity IDs belong to their Home Assistant installation. After importing
+into a different setup, reselect links that are no longer available there.
+
+Use **Add photo** or **Replace photo** in the fixture editor. Photos are reduced
+locally before upload and re-encoded by Home Assistant as still JPEGs. Embedded
+EXIF metadata, including location metadata, is removed. The normalized asset is
+at most 1280 pixels on its longest edge and 512 KiB. Photos are served through
+authenticated WebSocket commands, not `/local` or a public static URL.
+Administrators can upload; household viewers can retrieve photos linked to the
+saved directory. Applying and saving the circuit attaches the uploaded photo.
+Removing a photo detaches it; normalized asset files are retained locally so
+other references and editing sessions are not broken.
+
+Expand **Energy monitoring** to optionally attach power and energy sensors from
+an existing Home Assistant integration. Each selected sensor must cover the
+entire circuit. Link a smart plug's appliance reading to its fixture instead.
+BreakerBoard never adds those readings together or rewrites Energy dashboard
+preferences. The energy reading is the sensor's counter, not an inferred daily
+total. Native sensor details provide history according to the instance's recorder
+configuration. Sensor suggestions use device class/units; missing or unavailable
+sensors display **Not available**, and mismatched readings display **Check sensor
+units**. No monitoring hardware is needed to use the directory, device mapping
+or photos.
+
 **Print sheet** opens a separate print view. Choose a template or customize the width, units, font, paper and orientation, then choose **Open print sheet**. Use **Print / Save as PDF** there. Use 100% scale; check the print preview before cutting. Oversized widths are rejected rather than silently scaled down. The cut guide is optional. Printing preferences are kept on this browser only; the circuit directory remains shared in Home Assistant. The sheet prints the selected panel and includes every circuit even when the screen search is filtered. Enable popups for Home Assistant if the print sheet is blocked.
 
 ## Try the demo
@@ -100,7 +145,16 @@ Open `http://127.0.0.1:8099/demo/`. The demo runs the same frontend against gene
 
 ## Backup and removal
 
-Use **Export backup** for a portable JSON copy. Integration storage lives in Home Assistant's `.storage/breakerboard.directory` and is included in full backups. Do not edit that file while Home Assistant is running. Removing the integration hides the sidebar and disables its API; it preserves stored directories for re-adding. Avoid committing personal exports to GitHub.
+Use **Export backup** for a portable JSON copy. Integration storage lives in Home Assistant's `.storage/breakerboard.directory`; photo assets live in `.storage/breakerboard_photos/`. Both are inside the Home Assistant configuration directory and included in full configuration backups. Do not edit stored data while Home Assistant is running. Removing the integration hides the sidebar and disables its API; it preserves stored directories and photos for re-adding. Avoid committing personal exports to GitHub.
+
+When photos are referenced, the portable export is a `breakerboard-backup`
+bundle containing the directory plus exactly its referenced JPEG assets.
+Restoring the bundle verifies each image's content hash before saving the
+directory. Text-only exports retain the original directory format. Portable
+bundles are limited to 64 MiB; use a full Home Assistant backup for larger photo
+collections. Legacy 0.1/0.2 directories still load and import. New link fields and
+photo bundles need version 0.3 or later; restore a pre-upgrade backup before
+downgrading to an older version.
 
 Older directories using a `source_circuits.json` array can be converted locally:
 
@@ -112,10 +166,11 @@ Descriptions remain circuit labels. The converter deliberately does not guess fi
 
 ## Development
 
-Requires Python 3.12+ and Node.js 20+ for dependency-free model/frontend tests. Home Assistant runtime tests use its required Python version in an isolated environment.
+Requires Python 3.12+, Pillow for photo tests, and Node.js 20+ for frontend tests. Home Assistant runtime tests use its required Python version in an isolated environment.
 
 ```bash
-python3 -m unittest discover -s tests -p 'test_model.py'
+python3 -m pip install Pillow
+python3 -m unittest discover -s tests -p 'test_*.py'
 npm test
 python3 -m compileall -q custom_components
 python3 scripts/package_release.py
@@ -124,7 +179,7 @@ python3 scripts/package_release.py
 Browser tests additionally require Playwright and Chromium. With the demo server running:
 
 ```bash
-python3 -m pip install playwright
+python3 -m pip install playwright Pillow
 python3 -m playwright install chromium
 python3 tests/browser_smoke.py
 ```

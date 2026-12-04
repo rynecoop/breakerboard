@@ -12,8 +12,9 @@ export const uid = () => {
 };
 export const label = c => Array.from({length:c.poles}, (_, i) => c.slot + i * 2).join("/") + c.tandem;
 export const rooms = c => [...new Set(c.fixtures.map(f => f.room))].join(", ");
-export function matches(c, query) {
-  const haystack = [label(c), c.name, c.notes, ...c.fixtures.flatMap(f => [f.room, f.name, f.kind, f.notes])].join(" ").toLowerCase();
+export function matches(c, query, extra="") {
+  const haystack = [label(c), c.name, c.notes, c.power_entity_id || "", c.energy_entity_id || "", extra,
+    ...c.fixtures.flatMap(f => [f.room, f.name, f.kind, f.notes, f.entity_id || "", f.device_id || ""])].join(" ").toLowerCase();
   return query.toLowerCase().trim().split(/\s+/).every(word => haystack.includes(word));
 }
 
@@ -58,7 +59,8 @@ export function copyFixture(existing, fixture) {
   const names = new Set(existing.filter(f => f.room.trim().toLowerCase() === fixture.room.trim().toLowerCase()).map(f => f.name.toLowerCase()));
   let number = 1, name;
   do { name = `${fixture.name.slice(0,180)} (copy${number === 1 ? "" : ` ${number}`})`; number++; } while (names.has(name.toLowerCase()));
-  return {...fixture,id:uid(),name};
+  const {photo_id,entity_id,device_id,...physical}=fixture;
+  return {...physical,id:uid(),name};
 }
 
 export const printPresets = {
@@ -80,7 +82,9 @@ export function validate(document) {
   const check = (ok, text) => { if (!ok) throw new Error(text); };
   const text = (s, n, required=false) => typeof s === "string" && s.length <= n && (!required || s.trim());
   const integer = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
-  const keys = (o, expected) => o && typeof o === "object" && !Array.isArray(o) && Object.keys(o).sort().join() === expected.sort().join();
+  const keys = (o, expected, optional=[]) => o && typeof o === "object" && !Array.isArray(o)
+    && expected.every(k=>Object.hasOwn(o,k)) && Object.keys(o).every(k=>expected.includes(k) || optional.includes(k));
+  const entity = id => text(id,255) && (!id || /^[a-z_][a-z0-9_]*\.[a-z0-9_]+$/.test(id));
   check(keys(document, ["schema_version", "revision", "panels"]), "Invalid directory file.");
   check(document.schema_version === 1 && integer(document.revision,0,Number.MAX_SAFE_INTEGER), "Unsupported directory version.");
   check(Array.isArray(document.panels) && document.panels.length <= 50, "Use at most 50 panels.");
@@ -93,7 +97,8 @@ export function validate(document) {
     check(Array.isArray(p.circuits) && p.circuits.length <= 240, "Too many circuits.");
     const occupied = new Set();
     for (const c of p.circuits) {
-      check(keys(c,["id","slot","poles","tandem","amps","name","notes","verified","fixtures"]), "Invalid circuit fields."); id(c.id);
+      check(keys(c,["id","slot","poles","tandem","amps","name","notes","verified","fixtures"],["power_entity_id","energy_entity_id"]), "Invalid circuit fields."); id(c.id);
+      for(const key of ["power_entity_id","energy_entity_id"]) if(Object.hasOwn(c,key)) check(entity(c[key]) && (!c[key] || c[key].startsWith("sensor.")), "Circuit monitors must be sensor entity IDs.");
       check(integer(c.slot,1,p.spaces) && integer(c.poles,1,3), "Check starting space and poles.");
       check(["","A","B"].includes(c.tandem) && (!c.tandem || c.poles === 1), "Tandem halves must be single pole.");
       check(integer(c.amps,1,1200) && text(c.name,200,true) && text(c.notes,5000), "Enter a circuit name and valid rating.");
@@ -108,8 +113,11 @@ export function validate(document) {
       }
       check(Array.isArray(c.fixtures) && c.fixtures.length <= 300, "Too many fixtures.");
       for(const f of c.fixtures) {
-        check(keys(f,["id","room","name","kind","notes"]), "Invalid fixture fields."); id(f.id);
+        check(keys(f,["id","room","name","kind","notes"],["device_id","entity_id","photo_id"]), "Invalid fixture fields."); id(f.id);
         check(text(f.room,200,true) && text(f.name,200,true) && kinds.includes(f.kind) && text(f.notes,2000), "Each fixture needs a room and name.");
+        if(Object.hasOwn(f,"entity_id")) check(entity(f.entity_id), "Invalid entity ID.");
+        if(Object.hasOwn(f,"device_id")) check(text(f.device_id,64) && (!f.device_id || /^[a-zA-Z0-9_-]{1,64}$/.test(f.device_id)), "Invalid device ID.");
+        if(Object.hasOwn(f,"photo_id")) check(text(f.photo_id,64) && (!f.photo_id || /^[0-9a-f]{64}$/.test(f.photo_id)), "Invalid photo ID.");
       }
     }
   }

@@ -7,6 +7,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from playwright.async_api import async_playwright
+from PIL import Image
 
 OUT = Path(__file__).resolve().parents[1] / ".verification"
 
@@ -162,8 +163,70 @@ async def main():
         await page.get_by_role("heading", name="Workshop subpanel", exact=True).wait_for()
         await page.get_by_role("button", name="Save changes", exact=True).click()
         await page.get_by_role("status").filter(has_text="Directory saved").wait_for()
+        # Photos, device/entity mappings and whole-circuit monitoring share one workflow.
+        await page.get_by_label("Panel", exact=True).select_option("main-panel")
+        await page.get_by_role("button", name="Panel", exact=True).click()
+        breaker = page.get_by_role("button", name="Breaker 1: Local unsaved edit", exact=True)
+        assert "350 W" in await breaker.inner_text()
+        assert "4567.8 kWh" in await breaker.inner_text()
+        await breaker.click()
+        assert await page.get_by_label("Home Assistant device", exact=True).first.input_value() == "sample-plug"
+        await page.get_by_label("Home Assistant entity", exact=True).first.fill("sensor.counter_plug_power")
+        await page.get_by_label("Home Assistant entity", exact=True).first.press("Tab")
+        await page.get_by_label("Whole-circuit power sensor", exact=True).fill("sensor.kitchen_circuit_energy")
+        await page.get_by_role("button", name="Apply circuit", exact=True).click()
+        await page.locator(".form-error").filter(has_text="Choose a power sensor").wait_for()
+        await page.get_by_label("Whole-circuit power sensor", exact=True).fill("sensor.kitchen_circuit_power")
+        photo_path = OUT / "generic-fixture.jpg"
+        Image.new("RGB", (100, 80), "gray").save(photo_path)
+        await page.locator('[data-photo-input="0"]').set_input_files(photo_path)
+        await page.wait_for_function("() => { const img=document.querySelector('breakerboard-panel').shadowRoot.querySelector('.photo-editor img'); return img && img.complete && img.naturalWidth>0; }")
+        await page.get_by_role("button", name="Apply circuit", exact=True).click()
+        await page.get_by_role("button", name="Save changes", exact=True).click()
+        await page.get_by_role("status").filter(has_text="Directory saved").wait_for()
+        # Incoming HA state changes update readings without adding a smart plug's 30 W.
+        await page.locator("breakerboard-panel").evaluate("e => { const current=e._hass; e.hass={...current,states:{...current.states,'sensor.kitchen_circuit_power':{...current.states['sensor.kitchen_circuit_power'],state:'410'}}}; }")
+        assert "410 W" in await breaker.inner_text()
+        assert "440 W" not in await breaker.inner_text()
+        await page.get_by_role("button", name="Rooms & fixtures", exact=True).click()
+        await page.wait_for_function("() => { const img=document.querySelector('breakerboard-panel').shadowRoot.querySelector('img.thumbnail'); return img && img.complete && img.naturalWidth>0; }")
+        await page.evaluate("window.addEventListener('hass-more-info',e=>{window.openedBreakerBoardEntity=e.detail.entityId;});")
+        await page.get_by_role("button", name="Counter plug power", exact=True).first.click()
+        assert await page.evaluate("window.openedBreakerBoardEntity") == "sensor.counter_plug_power"
+        await page.screenshot(path=str(OUT / "connections-preview.png"), full_page=True)
+        # A photo export restores onto an installation whose photo directory is empty.
+        async with page.expect_download() as media_export_info:
+            await page.get_by_role("button", name="Export backup", exact=True).click()
+        media_export = await media_export_info.value
+        media_path = OUT / "generic-photo-backup.json"
+        await media_export.save_as(media_path)
+        media_bundle = json.loads(media_path.read_text())
+        assert media_bundle["format"] == "breakerboard-backup"
+        fixture = media_bundle["document"]["panels"][0]["circuits"][0]["fixtures"][0]
+        assert fixture["device_id"] == "sample-plug" and fixture["entity_id"] == "sensor.counter_plug_power"
+        assert media_bundle["photos"][fixture["photo_id"]].startswith("/9j/")
+        await page.evaluate("localStorage.removeItem('breakerboard-demo-photos-v1')")
+        page.once("dialog", lambda dialog: dialog.accept())
+        await page.locator('input[name="import"]').set_input_files(media_path)
+        await page.get_by_role("status").filter(has_text="Backup imported").wait_for()
+        await page.get_by_role("button", name="Save changes", exact=True).click()
+        await page.get_by_role("status").filter(has_text="Directory saved").wait_for()
+        await viewer.reload()
+        await viewer.get_by_role("button", name="Breaker 1: Local unsaved edit", exact=True).click()
+        await viewer.wait_for_function("() => { const img=document.querySelector('breakerboard-panel').shadowRoot.querySelector('dialog img'); return img && img.complete && img.naturalWidth>0; }")
+        assert await viewer.get_by_role("button", name="Counter plug power", exact=True).count() == 1
+        assert await viewer.get_by_role("button", name="Add photo", exact=True).count() == 0
+        # Monitoring can be removed without changing device/fixture documentation.
+        await page.get_by_role("button", name="Panel", exact=True).click()
+        await breaker.click()
+        await page.get_by_label("Whole-circuit power sensor", exact=True).fill("")
+        await page.get_by_label("Whole-circuit energy sensor", exact=True).fill("")
+        await page.get_by_role("button", name="Apply circuit", exact=True).click()
+        await page.get_by_role("button", name="Save changes", exact=True).click()
+        await page.get_by_role("status").filter(has_text="Directory saved").wait_for()
+        assert not await breaker.locator(".monitor-readings").inner_text()
         assert not errors, errors
-        print("PASS: search, editing, save/reload, overlap rejection, phone layout, print/PDF, read-only, save conflicts, backups, panels, batch fixtures, duplication, verification queue, print templates, mm sizing and print preferences")
+        print("PASS: full directory workflows, guided mapping, printing, photo upload/export/restore, read-only photo viewing, device/entity mapping, native entity details and optional live circuit monitors")
         await browser.close()
 
 
