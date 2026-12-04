@@ -2,12 +2,79 @@
 export const kinds = ["outlet", "light", "switch", "appliance", "equipment", "other"];
 export const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g,
   char => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"})[char]);
-export const uid = () => crypto.randomUUID();
+export const uid = () => {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  // Local HTTP Home Assistant URLs may lack randomUUID's secure-context API.
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64; bytes[8] = (bytes[8] & 63) | 128;
+  const hex = [...bytes].map(n => n.toString(16).padStart(2,"0")).join("");
+  return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+};
 export const label = c => Array.from({length:c.poles}, (_, i) => c.slot + i * 2).join("/") + c.tandem;
 export const rooms = c => [...new Set(c.fixtures.map(f => f.room))].join(", ");
 export function matches(c, query) {
   const haystack = [label(c), c.name, c.notes, ...c.fixtures.flatMap(f => [f.room, f.name, f.kind, f.notes])].join(" ").toLowerCase();
   return query.toLowerCase().trim().split(/\s+/).every(word => haystack.includes(word));
+}
+
+export const allFixtures = document => document.panels.flatMap(p => p.circuits.flatMap(c => c.fixtures));
+export function roomNames(document) {
+  const names = new Map();
+  for (const f of allFixtures(document)) {
+    const name = f.room.trim();
+    if (name && !names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
+  }
+  return [...names.values()].sort((a,b) => a.localeCompare(b));
+}
+export function localDate(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
+}
+export function needsVerification(panel, query = "") {
+  return panel.circuits.filter(c => !c.verified && matches(c,query))
+    .sort((a,b) => a.slot-b.slot || a.tandem.localeCompare(b.tandem));
+}
+export function numberedFixtures(existing, {room, prefix="Outlet", kind="outlet", count=4, start=null, notes=""}) {
+  room = String(room || "").trim(); prefix = String(prefix || "").trim();
+  if (!room || room.length > 200) throw new Error("Enter a room name (up to 200 characters).");
+  if (!prefix || prefix.length > 180) throw new Error("Enter a fixture label (up to 180 characters).");
+  if (!kinds.includes(kind)) throw new Error("Choose a fixture type.");
+  if (!Number.isInteger(count) || count < 1 || count > 100) throw new Error("Add between 1 and 100 numbered fixtures at a time.");
+  if (typeof notes !== "string" || notes.length > 2000) throw new Error("Fixture notes are too long.");
+  room = existing.find(f => f.room.trim().toLowerCase() === room.toLowerCase())?.room.trim() || room;
+  const inRoom = existing.filter(f => f.room.trim().toLowerCase() === room.toLowerCase());
+  const names = new Set(inRoom.map(f => f.name.trim().toLowerCase()));
+  const regex = new RegExp(`^${prefix.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")} #(\\d+)$`,"i");
+  const highest = Math.max(0,...inRoom.map(f => Number(f.name.trim().match(regex)?.[1] || 0)));
+  const first = start === null || start === "" ? highest + 1 : Number(start);
+  if (!Number.isInteger(first) || first < 1 || first + count - 1 > 99999) throw new Error("Use fixture numbers from 1 to 99999.");
+  const additions = Array.from({length:count},(_,i) => ({id:uid(),room,name:`${prefix} #${first+i}`,kind,notes}));
+  const duplicate = additions.find(f => names.has(f.name.toLowerCase()));
+  if (duplicate) throw new Error(`${duplicate.name} already exists in ${room}. Leave Start at blank to continue numbering.`);
+  return additions;
+}
+export function copyFixture(existing, fixture) {
+  const numbered = fixture.name.match(/^(.*) #(\d+)$/);
+  if (numbered) return numberedFixtures(existing,{room:fixture.room,prefix:numbered[1],kind:fixture.kind,notes:fixture.notes,count:1})[0];
+  const names = new Set(existing.filter(f => f.room.trim().toLowerCase() === fixture.room.trim().toLowerCase()).map(f => f.name.toLowerCase()));
+  let number = 1, name;
+  do { name = `${fixture.name.slice(0,180)} (copy${number === 1 ? "" : ` ${number}`})`; number++; } while (names.has(name.toLowerCase()));
+  return {...fixture,id:uid(),name};
+}
+
+export const printPresets = {
+  door: {name:"Panel-door label",width:4,font:9,details:false,paper:"letter",orientation:"portrait",cutline:true},
+  reference: {name:"Full reference sheet",width:7.5,font:10,details:true,paper:"letter",orientation:"portrait",cutline:false},
+  large: {name:"Large print",width:7.5,font:13,details:false,paper:"letter",orientation:"portrait",cutline:false},
+};
+export function printOptions({width=7.5,font=10,details=true,paper="letter",orientation="portrait",cutline=false}={}) {
+  const sizes = {letter:[8.5,11],a4:[210/25.4,297/25.4],legal:[8.5,14]};
+  if (!Object.hasOwn(sizes,paper) || !["portrait","landscape"].includes(orientation)) throw new Error("Choose a supported paper size and orientation.");
+  width = Number(width); font = Number(font);
+  if (!Number.isFinite(width) || width < 2 || width > 11) throw new Error("Legend width must be 2–11 inches (50.8–279.4 mm).");
+  if (!Number.isFinite(font) || font < 7 || font > 16) throw new Error("Font size must be 7–16 pt.");
+  const available = sizes[paper][orientation === "portrait" ? 0 : 1] - 0.6;
+  if (width > available + 0.0001) throw new Error("The legend is wider than this paper allows. Reduce the width or choose landscape.");
+  return {width,font,details:Boolean(details),paper,orientation,cutline:Boolean(cutline)};
 }
 export function validate(document) {
   const check = (ok, text) => { if (!ok) throw new Error(text); };
@@ -50,9 +117,8 @@ export function validate(document) {
   return document;
 }
 
-export function printHTML(panel, {width=7.5, font=10, details=true}={}) {
-  width = Math.min(11, Math.max(2, Number(width) || 7.5));
-  font = Math.min(16, Math.max(7, Number(font) || 10));
+export function printHTML(panel, options={}) {
+  const {width,font,details,paper,orientation,cutline} = printOptions(options);
   const h = escapeHTML;
   const cell = slot => {
     const cs = panel.circuits.filter(c => c.slot === slot).sort((a,b)=>a.tandem.localeCompare(b.tandem));
@@ -63,7 +129,7 @@ export function printHTML(panel, {width=7.5, font=10, details=true}={}) {
     return `<td>${cs.map(c=>h(label(c))).join("<hr>")}</td><td>${cs.map(c=>`<strong>${h(c.name)}</strong> · ${c.amps}A${details && c.fixtures.length ? `<ul>${c.fixtures.map(f=>`<li>${h(f.room)}: ${h(f.name)}${f.notes ? ` — ${h(f.notes)}` : ""}</li>`).join("")}</ul>` : ""}${details && c.notes ? `<p>${h(c.notes)}</p>` : ""}${details ? `<small>${c.verified ? `Verified ${h(c.verified)}` : "Not verified"}</small>` : ""}`).join("<hr>")}</td>`;
   };
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${h(panel.name)} — BreakerBoard</title>
-  <style>body{font-family:Arial,sans-serif;margin:0.3in;color:#111}main{width:${width}in;max-width:100%}h1{font-size:1.6em;margin:0 0 6px}p{margin:4px 0}table{border-collapse:collapse;width:100%;font-size:${font}pt;margin-top:16px;table-layout:fixed}td,th{border:1px solid #555;padding:7px;vertical-align:top;overflow-wrap:anywhere}th:nth-child(1),th:nth-child(3){width:8%}tr{break-inside:avoid}ul{padding-left:15px;margin:4px 0}small,footer{font-size:8pt}footer{margin-top:12px}button{padding:12px;margin-bottom:20px}@media print{button{display:none}@page{margin:0.3in}}</style>
+  <style>body{font-family:Arial,sans-serif;margin:0.3in;color:#111}main{width:${width}in;max-width:100%;${cutline ? "outline:1px dashed #888;outline-offset:5px;" : ""}}h1{font-size:1.6em;margin:0 0 6px}p{margin:4px 0}table{border-collapse:collapse;width:100%;font-size:${font}pt;margin-top:16px;table-layout:fixed}td,th{border:1px solid #555;padding:7px;vertical-align:top;overflow-wrap:anywhere}th:nth-child(1),th:nth-child(3){width:8%}tr{break-inside:avoid}ul{padding-left:15px;margin:4px 0}small,footer{font-size:8pt}footer{margin-top:12px}button{padding:12px;margin-bottom:20px}@media print{button{display:none}body{margin:0}main{max-width:none}@page{size:${{letter:"Letter",a4:"A4",legal:"Legal"}[paper]} ${orientation};margin:0.3in}}</style>
   <button onclick="window.print()">Print / Save as PDF</button><main><h1>${h(panel.name)}</h1><p>${h(panel.location)}${panel.main_amps ? ` · ${panel.main_amps}A main` : ""} · ${panel.spaces} spaces</p>
   <table><thead><tr><th>Left</th><th>Circuit / serves</th><th>Right</th><th>Circuit / serves</th></tr></thead><tbody>${Array.from({length:panel.spaces/2},(_,i)=>`<tr>${cell(i*2+1)}${cell(i*2+2)}</tr>`).join("")}</tbody></table>
   <footer>BreakerBoard · Printed ${new Date().toLocaleDateString()} · Recorded assignments; verify before electrical work.</footer></main></html>`;

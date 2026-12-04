@@ -4,7 +4,7 @@
 
 A free, open-source electrical panel directory for Home Assistant. Build a visual panel, tap a breaker to document its lights and outlets, find circuits by room, and print a sheet for the panel door. No subscription, separate account, cloud service, tracking, monitoring hardware, or runtime JavaScript dependencies.
 
-**Status: 0.1.0 alpha.** The first implementation includes automated data, browser and integration checks. It still needs installation testing through HACS on real household Home Assistant systems. See [the lab checklist](docs/LAB.md) for exact validation and release gates. This project is independent of the commercial Breaker Box app and does not use its code, artwork or branding.
+**Status: 0.2.0 alpha.** The first implementation includes automated data, browser and integration checks. It still needs installation testing through HACS on real household Home Assistant systems. See [the lab checklist](docs/LAB.md) for exact validation and release gates. This project is independent of the commercial Breaker Box app and does not use its code, artwork or branding.
 
 ![BreakerBoard visual panel](docs/images/panel.png)
 
@@ -15,6 +15,8 @@ A free, open-source electrical panel directory for Home Assistant. Build a visua
 - One-, two- and three-pole circuits; multi-pole breakers occupy adjacent rows on the same side.
 - Tandem A/B circuits with independent labels, ratings, fixtures and verification dates.
 - Individual fixtures with a room, type, location/name and notes. One room can span multiple breakers.
+- Batch-add numbered fixtures, continue room numbering across circuits, duplicate fixtures and reuse room names.
+- Guided mapping queue with progress, explicit verification and an Apply & next workflow.
 - Search by circuit name/number, room, fixture, type or notes.
 - Room and fixture directory across panels.
 - Explicit mapping verification dates; imported and newly entered circuits start unverified.
@@ -22,7 +24,7 @@ A free, open-source electrical panel directory for Home Assistant. Build a visua
 - Shared storage inside Home Assistant; connected viewers receive save notifications.
 - Administrator editing enforced on the backend. Other authenticated household users can view.
 - Full JSON backup/import, and inclusion in standard full Home Assistant backups.
-- Printable two-column schedules with adjustable legend width (2–11 inches), font size and detail level. Use the browser's Print / Save as PDF function. Long directories can span pages.
+- Panel-door, full-reference and large-print templates. Customize width in inches or millimeters, font size, paper size, orientation, detail and cut guides. Print / Save as PDF through the browser; long directories can span pages. Print preferences are remembered on the current browser.
 - MIT license. All shipped features are free.
 
 BreakerBoard records assignments. It does not detect connected loads, measure energy, validate electrical compatibility, calculate service capacity or operate breakers. The visual breaker handles do not indicate live state. Ratings are labels entered by the user.
@@ -54,7 +56,7 @@ The install ZIP uses that same `custom_components/breakerboard/` layout; extract
 Register this JavaScript module under dashboard resources:
 
 ```text
-/breakerboard_static/breakerboard.js?v=0.1.0
+/breakerboard_static/breakerboard.js?v=0.2.0
 ```
 
 Then add a manual card:
@@ -78,9 +80,13 @@ type: custom:breakerboard-card
 5. Choose **Apply circuit**, then **Save changes** to commit the staged edits.
 6. Search the directory or open **Rooms & fixtures** when you need to find a breaker.
 
+For faster setup, open **Map the house → Review next circuit**. In the circuit editor, expand **Add numbered fixtures in a batch** to create a set such as Outlet #1–#6. Numbering continues across circuits in the same room; explicit duplicate numbers are rejected. Room fields suggest previously used room names. **Duplicate fixture** preserves its type and notes while assigning a fresh name and ID.
+
+Changing a circuit assignment or adding, removing or editing mapped fixtures clears its previous verification date. After checking the mapping, choose **I checked this today**. **Apply & next unchecked** stages the change and moves to another pending circuit. Use **Save changes** to keep the batch of edits.
+
 Edits remain staged until **Save changes** succeeds. Failed saves keep your work visible. If another device saves first, export your work before reloading; BreakerBoard refuses to overwrite that newer revision. Import replaces the whole directory after confirmation and remains staged until saved. Export includes staged changes.
 
-**Print sheet** opens a separate print view. Set the legend width and font size, then choose **Open print sheet**. Use **Print / Save as PDF** there. Match your paper size to the selected legend width and use 100% scale; check the print preview before cutting. The sheet prints the selected panel and includes every circuit even when the screen search is filtered. Enable popups for Home Assistant if the print sheet is blocked.
+**Print sheet** opens a separate print view. Choose a template or customize the width, units, font, paper and orientation, then choose **Open print sheet**. Use **Print / Save as PDF** there. Use 100% scale; check the print preview before cutting. Oversized widths are rejected rather than silently scaled down. The cut guide is optional. Printing preferences are kept on this browser only; the circuit directory remains shared in Home Assistant. The sheet prints the selected panel and includes every circuit even when the screen search is filtered. Enable popups for Home Assistant if the print sheet is blocked.
 
 ## Try the demo
 

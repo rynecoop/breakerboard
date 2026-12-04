@@ -52,6 +52,35 @@ async def main():
         await page.screenshot(path=str(OUT / "phone.png"), full_page=True)
         dimensions = await page.locator("breakerboard-panel").evaluate("e => ({w:e.shadowRoot.querySelector('.app').scrollWidth, client:e.clientWidth})")
         assert dimensions["w"] <= dimensions["client"], dimensions
+        # Batch entry uses the same room spelling and adds unique numbered fixtures.
+        await page.get_by_role("button", name="Breaker 1: Kitchen counter", exact=True).click()
+        assert await page.get_by_label("Mapping verified on (leave blank until checked)").input_value()
+        await page.get_by_text("Add numbered fixtures in a batch", exact=True).click()
+        await page.get_by_label("Batch room", exact=True).fill("kitchen")
+        await page.get_by_label("How many?", exact=True).fill("3")
+        await page.get_by_role("button", name="Add numbered fixtures", exact=True).click()
+        assert await page.get_by_label("Fixture / location", exact=True).evaluate_all("els => els.map(e => e.value)") == ["Counter outlets","Outlet #1","Outlet #2","Outlet #3"]
+        assert not await page.get_by_label("Mapping verified on (leave blank until checked)").input_value()
+        await page.get_by_role("button", name="Duplicate fixture", exact=True).last.click()
+        assert await page.get_by_label("Fixture / location", exact=True).last.input_value() == "Outlet #4"
+        assert await page.get_by_label("Room", exact=True).last.input_value() == "Kitchen"
+        await page.get_by_role("button", name="I checked this today", exact=True).click()
+        assert await page.get_by_label("Mapping verified on (leave blank until checked)").input_value()
+        await page.get_by_role("button", name="Apply circuit", exact=True).click()
+        await page.get_by_role("button", name="Save changes", exact=True).click()
+        await page.get_by_role("status").filter(has_text="Directory saved").wait_for()
+        # The guided queue advances after applying an explicitly verified circuit.
+        await page.get_by_role("button", name="Map the house", exact=True).click()
+        await page.screenshot(path=str(OUT / "mapping-preview.png"), full_page=True)
+        await page.get_by_role("button", name="Review next circuit", exact=True).click()
+        assert await page.get_by_label("Circuit name", exact=True).input_value() == "Kitchen & dining lights"
+        await page.get_by_role("button", name="I checked this today", exact=True).click()
+        await page.get_by_role("button", name="Apply & next unchecked", exact=True).click()
+        assert await page.get_by_label("Circuit name", exact=True).input_value() == "Bedrooms"
+        await page.get_by_role("button", name="Close", exact=True).click()
+        await page.get_by_role("button", name="Save changes", exact=True).click()
+        await page.get_by_role("status").filter(has_text="Directory saved").wait_for()
+        await page.get_by_role("button", name="Panel", exact=True).click()
         await page.get_by_role("button", name="Print sheet", exact=True).click()
         await page.get_by_label("Legend width (inches)", exact=True).fill("5")
         async with page.expect_popup() as popup_info:
@@ -61,6 +90,31 @@ async def main():
         assert "Outlet beside entry door" in await popup.locator("body").inner_text()
         await popup.pdf(path=str(OUT / "sample-panel-sheet.pdf"), format="Letter", print_background=True)
         await popup.close()
+        # Print templates convert units, remember preferences, and reject oversize labels.
+        await page.get_by_role("button", name="Print sheet", exact=True).click()
+        await page.get_by_label("Print template", exact=True).select_option("door")
+        assert await page.get_by_label("Legend width (inches)", exact=True).input_value() == "4"
+        await page.get_by_label("Measurement units", exact=True).select_option("mm")
+        assert float(await page.get_by_label("Legend width (mm)", exact=True).input_value()) == 101.6
+        await page.get_by_label("Legend width (mm)", exact=True).fill("100")
+        await page.get_by_label("Paper size", exact=True).select_option("a4")
+        async with page.expect_popup() as label_info:
+            await page.get_by_role("button", name="Open print sheet", exact=True).click()
+        label_page = await label_info.value
+        await label_page.get_by_role("heading", name="Main panel").wait_for()
+        assert "Outlet beside entry door" not in await label_page.locator("body").inner_text()
+        width = await label_page.locator("main").evaluate("e => e.getBoundingClientRect().width")
+        assert abs(width - 100 / 25.4 * 96) < 1, width
+        await label_page.pdf(path=str(OUT / "compact-panel-label.pdf"), prefer_css_page_size=True)
+        await label_page.close()
+        await page.get_by_role("button", name="Print sheet", exact=True).click()
+        assert await page.get_by_label("Measurement units", exact=True).input_value() == "mm"
+        assert float(await page.get_by_label("Legend width (mm)", exact=True).input_value()) == 100
+        await page.get_by_label("Measurement units", exact=True).select_option("in")
+        await page.get_by_label("Legend width (inches)", exact=True).fill("11")
+        await page.get_by_role("button", name="Open print sheet", exact=True).click()
+        await page.locator(".form-error").filter(has_text="wider than").wait_for()
+        await page.get_by_role("button", name="Close", exact=True).click()
         # Read-only UI exposes circuit details without edit controls.
         viewer = await context.new_page()
         await viewer.goto(base + "?readonly")
@@ -109,7 +163,7 @@ async def main():
         await page.get_by_role("button", name="Save changes", exact=True).click()
         await page.get_by_role("status").filter(has_text="Directory saved").wait_for()
         assert not errors, errors
-        print("PASS: search, fixture editing, save/reload, overlap rejection, phone layout, custom print/PDF, read-only display, cross-device conflict, export/import and panel creation")
+        print("PASS: search, editing, save/reload, overlap rejection, phone layout, print/PDF, read-only, save conflicts, backups, panels, batch fixtures, duplication, verification queue, print templates, mm sizing and print preferences")
         await browser.close()
 
 

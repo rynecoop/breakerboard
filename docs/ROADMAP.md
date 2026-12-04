@@ -13,13 +13,18 @@ initial layout. See LAB.md for tests and remaining release checks.
 
 ## Next priorities — proposed, not implemented
 
-1. **Guided mapping mode.** Add fixtures quickly while walking the house; keep
-   an explicit unchecked queue. Batch-add numbered outlets, duplicate fixture
-   records and retain verification history. Do not infer that a smart device
+Version 0.2.0 now includes a guided verification queue, numbered fixture batches,
+fixture duplication, room suggestions and print templates with inch/mm widths,
+paper selection and browser-local print preferences. The items below describe
+the remaining work rather than a promise that they already exist.
+
+1. **Mapping refinements.** Retain verification history, provide a dedicated
+   room-by-room walkthrough, and make fixture moves between circuits easy.
+   Do not infer that a smart device
    going offline proves a breaker assignment.
-2. **Better print design.** Saved print presets, exact width and height in inches
-   or millimeters, separate label and full-schedule templates, empty writing
-   lines, per-label font controls, and an offline PDF download without popup
+2. **Better print design.** Share named custom print presets across devices,
+   add exact legend height, empty writing lines, per-label font controls,
+   and an offline PDF download without popup
    dependence. Test cut-to-size templates on real printers.
 3. **Home Assistant connections.** Optional area and entity pickers for fixtures.
    Follow a light's fixture to its breaker, or show which HA devices share a

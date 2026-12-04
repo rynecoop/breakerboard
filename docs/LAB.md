@@ -8,6 +8,8 @@
 - [x] Frontend unit tests: search, numbering, import validation and escaped print output.
 - [x] Browser smoke: fixture edit, save/reload, placement rejection, phone viewport,
   print view/PDF, read-only display.
+- [x] Version 0.2.0 browser checks: fixture batches, duplication, room suggestions,
+  verification queue, date invalidation, print templates, mm sizing and preferences.
 - [x] Home Assistant 2025.4.4 and 2026.12.0 runtimes: integration setup/config flow, API permissions,
   real Store persistence, resource serving and unload/reload.
 - [ ] HACS validation against the public repository.
@@ -23,6 +25,11 @@ test equivalents. This does not substitute for HACS installation on real hardwar
 Initial GitHub Actions result: unit checks, Python compilation, install ZIP
 packaging and hassfest passed. HACS validation stopped because the repository
 was private. Make it public and rerun before claiming HACS validation passes.
+
+The first expanded runtime CI run exposed missing dynamically installed Home
+Assistant dependencies in the shared Python installation. The workflow now
+creates a separate virtual environment for each Home Assistant version so those
+requirements are installed in the same interpreter used by the test.
 
 To reproduce the runtime check in an environment with Home Assistant installed:
 
