@@ -8,10 +8,10 @@
 - [x] Frontend unit tests: search, numbering, import validation and escaped print output.
 - [x] Browser smoke: fixture edit, save/reload, placement rejection, phone viewport,
   print view/PDF, read-only display.
-- [x] Home Assistant 2025.4.4 runtime: integration setup/config flow, API permissions,
+- [x] Home Assistant 2025.4.4 and 2026.12.0 runtimes: integration setup/config flow, API permissions,
   real Store persistence, resource serving and unload/reload.
 - [ ] HACS validation against the public repository.
-- [ ] hassfest validation in GitHub Actions.
+- [x] hassfest validation in GitHub Actions (initial alpha commit).
 
 Checkboxes describe checks actually completed; update them with recorded evidence.
 
@@ -19,6 +19,10 @@ The isolated runtime check uses real Home Assistant HTTP, authentication,
 WebSocket, configuration entries and disk storage. In the restricted test
 environment, OS adapter enumeration and DNS resolution are replaced with local
 test equivalents. This does not substitute for HACS installation on real hardware.
+
+Initial GitHub Actions result: unit checks, Python compilation, install ZIP
+packaging and hassfest passed. HACS validation stopped because the repository
+was private. Make it public and rerun before claiming HACS validation passes.
 
 To reproduce the runtime check in an environment with Home Assistant installed:
 

@@ -112,9 +112,13 @@ async def run():
 if os.environ.get("BREAKERBOARD_SANDBOX_NETWORK"):
     # OS adapter discovery and DNS resolution are mocked in restricted CI. The HA HTTP server,
     # authentication, WebSocket API, integration and disk store remain real.
+    class LabResolver(aiohttp.ThreadedResolver):
+        async def real_close(self):
+            await self.close()
+
     with patch("ifaddr.get_adapters", return_value=[]), patch(
         "homeassistant.helpers.aiohttp_client._async_make_resolver",
-        side_effect=lambda hass: aiohttp.ThreadedResolver(),
+        side_effect=lambda hass: LabResolver(),
     ):
         asyncio.run(run())
 else:

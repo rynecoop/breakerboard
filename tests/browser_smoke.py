@@ -3,7 +3,6 @@
 import asyncio
 from pathlib import Path
 import os
-import shutil
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
@@ -18,7 +17,7 @@ async def main():
     Thread(target=server.serve_forever, daemon=True).start()
     base = os.environ.get("BREAKERBOARD_URL", f"http://127.0.0.1:{server.server_port}/demo/")
     async with async_playwright() as pw:
-        browser = await pw.chromium.launch(headless=True, executable_path=os.environ.get("CHROMIUM_PATH") or shutil.which("chromium"))
+        browser = await pw.chromium.launch(headless=True, executable_path=os.environ.get("CHROMIUM_PATH"))
         context = await browser.new_context(viewport={"width": 1440, "height": 1100})
         page = await context.new_page()
         errors = []
