@@ -1,0 +1,12 @@
+{
+  "title": "BreakerBoard",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Your home's circuit directory",
+        "description": "Document panels, breakers, rooms and fixtures. After setup, open BreakerBoard in the sidebar. All directory data stays in Home Assistant."
+      }
+    },
+    "abort": {"already_configured": "BreakerBoard is already configured."}
+  }
+}
