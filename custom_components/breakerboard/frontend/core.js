@@ -120,17 +120,19 @@ export function validate(document) {
 export function printHTML(panel, options={}) {
   const {width,font,details,paper,orientation,cutline} = printOptions(options);
   const h = escapeHTML;
+  const description = c => `<strong>${h(c.name)}</strong> · ${c.amps}A${details && c.fixtures.length ? `<ul>${c.fixtures.map(f=>`<li>${h(f.room)}: ${h(f.name)}${f.notes ? ` — ${h(f.notes)}` : ""}</li>`).join("")}</ul>` : ""}${details && c.notes ? `<p>${h(c.notes)}</p>` : ""}${details ? `<small>${c.verified ? `Verified ${h(c.verified)}` : "Not verified"}</small>` : ""}`;
   const cell = slot => {
     const cs = panel.circuits.filter(c => c.slot === slot).sort((a,b)=>a.tandem.localeCompare(b.tandem));
     if (!cs.length) {
       const parent = panel.circuits.find(c => c.slot < slot && Array.from({length:c.poles-1},(_,i)=>c.slot+(i+1)*2).includes(slot));
       return `<td>${slot}</td><td>${parent ? `Part of ${h(label(parent))}` : "Unassigned"}</td>`;
     }
-    return `<td>${cs.map(c=>h(label(c))).join("<hr>")}</td><td>${cs.map(c=>`<strong>${h(c.name)}</strong> · ${c.amps}A${details && c.fixtures.length ? `<ul>${c.fixtures.map(f=>`<li>${h(f.room)}: ${h(f.name)}${f.notes ? ` — ${h(f.notes)}` : ""}</li>`).join("")}</ul>` : ""}${details && c.notes ? `<p>${h(c.notes)}</p>` : ""}${details ? `<small>${c.verified ? `Verified ${h(c.verified)}` : "Not verified"}</small>` : ""}`).join("<hr>")}</td>`;
+    if(cs.length > 1) return `<td colspan="2" class="tandem-cell"><table class="tandem"><tbody>${cs.map(c=>`<tr><td>${h(label(c))}</td><td>${description(c)}</td></tr>`).join("")}</tbody></table></td>`;
+    return `<td>${h(label(cs[0]))}</td><td>${description(cs[0])}</td>`;
   };
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${h(panel.name)} — BreakerBoard</title>
-  <style>body{font-family:Arial,sans-serif;margin:0.3in;color:#111}main{width:${width}in;max-width:100%;${cutline ? "outline:1px dashed #888;outline-offset:5px;" : ""}}h1{font-size:1.6em;margin:0 0 6px}p{margin:4px 0}table{border-collapse:collapse;width:100%;font-size:${font}pt;margin-top:16px;table-layout:fixed}td,th{border:1px solid #555;padding:7px;vertical-align:top;overflow-wrap:anywhere}th:nth-child(1),th:nth-child(3){width:8%}tr{break-inside:avoid}ul{padding-left:15px;margin:4px 0}small,footer{font-size:8pt}footer{margin-top:12px}button{padding:12px;margin-bottom:20px}@media print{button{display:none}body{margin:0}main{max-width:none}@page{size:${{letter:"Letter",a4:"A4",legal:"Legal"}[paper]} ${orientation};margin:0.3in}}</style>
+  <style>body{font-family:Arial,sans-serif;margin:0.3in;color:#111}main{width:${width}in;max-width:100%;${cutline ? "outline:1px dashed #888;outline-offset:5px;" : ""}}h1{font-size:1.6em;margin:0 0 6px}p{margin:4px 0}table{border-collapse:collapse;width:100%;font-size:${font}pt;margin-top:16px;table-layout:fixed}td,th{border:1px solid #555;padding:7px;vertical-align:top;overflow-wrap:anywhere}th:nth-child(1),th:nth-child(3){width:8%}tr{break-inside:avoid}.tandem-cell{padding:0}.tandem{margin:0}.tandem td{border:0}.tandem td:first-child{width:16%}.tandem tr+tr td{border-top:1px solid #aaa}ul{padding-left:15px;margin:4px 0}small,footer{font-size:8pt}footer{margin-top:12px}button{padding:12px;margin-bottom:20px}@media print{button{display:none}body{margin:0}main{max-width:none}@page{size:${{letter:"Letter",a4:"A4",legal:"Legal"}[paper]} ${orientation};margin:0.3in}}</style>
   <button onclick="window.print()">Print / Save as PDF</button><main><h1>${h(panel.name)}</h1><p>${h(panel.location)}${panel.main_amps ? ` · ${panel.main_amps}A main` : ""} · ${panel.spaces} spaces</p>
-  <table><thead><tr><th>Left</th><th>Circuit / serves</th><th>Right</th><th>Circuit / serves</th></tr></thead><tbody>${Array.from({length:panel.spaces/2},(_,i)=>`<tr>${cell(i*2+1)}${cell(i*2+2)}</tr>`).join("")}</tbody></table>
+  <table><thead><tr><th scope="col" aria-label="Odd breaker number">#</th><th scope="col">Circuit / serves</th><th scope="col" aria-label="Even breaker number">#</th><th scope="col">Circuit / serves</th></tr></thead><tbody>${Array.from({length:panel.spaces/2},(_,i)=>`<tr>${cell(i*2+1)}${cell(i*2+2)}</tr>`).join("")}</tbody></table>
   <footer>BreakerBoard · Printed ${new Date().toLocaleDateString()} · Recorded assignments; verify before electrical work.</footer></main></html>`;
 }
