@@ -25,6 +25,13 @@ async def main():
         page.on("pageerror", lambda err: errors.append(str(err)))
         await page.goto(base)
         await page.get_by_role("heading", name="Main panel", exact=True).wait_for()
+        # Home Assistant assigns its own panel metadata to custom elements.
+        await page.locator("breakerboard-panel").evaluate("""e => {
+            const metadata = {config: {}, url_path: "breakerboard"};
+            e.panel = metadata;
+            if (e.panel !== metadata || e.selectedPanel?.name !== "Main panel")
+                throw new Error("Home Assistant panel metadata collision");
+        }""")
         await page.screenshot(path=str(OUT / "desktop.png"), full_page=True)
         await page.screenshot(path=str(OUT / "panel-preview.png"))
         await page.get_by_role("button", name="Find a circuit", exact=True).click()
