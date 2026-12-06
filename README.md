@@ -30,7 +30,7 @@ A free, open-source electrical panel directory for Home Assistant. Build a visua
 - Panel-door, full-reference and large-print templates. Customize width in inches or millimeters, font size, paper size, orientation, detail and cut guides. Print / Save as PDF through the browser; long directories can span pages. Print preferences are remembered on the current browser.
 - MIT license. All shipped features are free.
 
-BreakerBoard records assignments and can display readings supplied by existing Home Assistant sensors. It does not detect wiring, validate electrical compatibility, calculate service capacity or operate breakers. The visual breaker handles do not indicate live state. Ratings are labels entered by the user.
+BreakerBoard records assignments and can display readings supplied by existing Home Assistant sensors. It does not detect wiring, validate electrical compatibility, calculate service capacity or operate breakers. The visual breaker handles do not indicate live state. Ratings are labels entered by the user. Never rely on BreakerBoard to establish that a circuit is de-energized.
 
 ## Install
 
@@ -184,4 +184,4 @@ python3 -m playwright install chromium
 python3 tests/browser_smoke.py
 ```
 
-See [LAB.md](docs/LAB.md), [ROADMAP.md](docs/ROADMAP.md) and [CONTRIBUTING.md](CONTRIBUTING.md). Please use generic examples in issues and screenshots.
+See [LAB.md](docs/LAB.md), [ROADMAP.md](docs/ROADMAP.md), [CONTRIBUTING.md](CONTRIBUTING.md), [privacy and storage](docs/PRIVACY.md) and [security reporting](SECURITY.md). Please use generic examples in issues and screenshots.
