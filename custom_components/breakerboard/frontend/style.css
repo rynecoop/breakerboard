@@ -6,3 +6,21 @@
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 .monitor-readings{display:block;margin-top:7px;font-size:10px;font-weight:400;line-height:1.5}.monitor-readings:empty{display:none}.monitor-readings>span{display:block}.breaker .monitor-readings{font-size:9px;color:#385f57}.monitor-readings b{font-weight:700}.energy-options,.fixture-connections{border:1px solid var(--bb-line);border-radius:9px;padding:13px;margin:16px 0}.energy-options summary,.fixture-connections summary{cursor:pointer;font-size:12px;font-weight:650}.energy-options[open]>summary,.fixture-connections[open]>summary{margin-bottom:12px}.fixture-photo{display:block;width:100%;max-height:240px;object-fit:contain;background:#111923;border:1px solid var(--bb-line);border-radius:8px;margin:12px 0}.fixture-photo.thumbnail{width:110px;height:80px;object-fit:cover}.photo-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0}.photo-actions button{font-size:11px}.photo-status{color:var(--bb-muted);font-size:11px}.linked-fixture{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0;font-size:11px}.entity-link{padding:6px 9px;min-height:32px;font-size:11px}.entity-status{color:var(--bb-muted)}.device-tag{background:#63dec014;border-radius:5px;padding:6px;color:var(--bb-muted)}.device-link{color:var(--bb-accent);text-decoration:none}.fixture-row{display:block}.fixture-open{display:flex;width:100%;gap:14px;align-items:center;text-align:left;border:0;padding:8px 0;background:transparent}.fixture-open>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}.fixture-open>span:last-child{text-align:right;font-size:10px;color:var(--bb-muted)}.fixture-open small{display:block;color:var(--bb-muted);font-weight:400;margin-top:4px}.fixture-open b{display:block;color:var(--bb-accent);margin-top:4px}.fixture-open .fixture-kind{min-width:62px}
 @media(max-width:750px){.fixture-open{font-size:12px;gap:9px}.fixture-open .fixture-kind{min-width:45px}.breaker .monitor-readings{font-size:8px}.linked-fixture{gap:6px}}
+
+/* Cleaner household directory; retain the physical left/right layout. */
+.app{max-width:1120px;padding:20px 24px}
+header{padding-bottom:16px}.brand-icon{width:46px;height:46px;line-height:44px;font-size:30px}
+.toolbar{margin:16px 0}.searchbar{margin:14px 0}.searchbar input{max-width:none}.searchbar>span{display:none}
+.panel-title{margin:18px 0 12px}.board{background:var(--bb-surface);border-color:var(--bb-line);padding:10px;box-shadow:none}
+.board-top,.board-bottom{height:30px;color:var(--bb-muted);letter-spacing:.3px}.screw{visibility:hidden}
+.board-grid{background:transparent;padding:0;gap:6px 8px}
+.breaker{background:var(--primary-background-color,#10161f);color:var(--primary-text-color,#e8edf3);border-color:var(--bb-line);box-shadow:none;min-height:72px;border-radius:9px}
+.circuit-label>small,.mapping,.number{color:var(--bb-muted)}.breaker .monitor-readings{color:var(--bb-muted)}
+.handle{background:var(--bb-surface);border-color:var(--bb-line);box-shadow:none;color:inherit;min-width:36px;align-self:center}
+.handle i,.handle small{display:none}.handle b:after{content:" A";font-size:9px;font-weight:400}
+.unassigned{background:transparent;border-color:var(--bb-line);color:var(--bb-muted);min-height:72px;border-radius:9px}
+.split-slot .breaker{min-height:44px;padding-block:4px}.split-slot .mapping,.split-slot .circuit-label>small:empty{display:none}
+.more-actions{position:relative}.more-actions summary{cursor:pointer;list-style:none;min-height:42px;padding:11px 14px;border:1px solid var(--bb-line);border-radius:9px;background:var(--bb-surface);font-weight:600}
+.more-actions>div{position:absolute;right:0;top:calc(100% + 6px);z-index:5;display:grid;gap:5px;padding:8px;background:var(--bb-surface);border:1px solid var(--bb-line);border-radius:10px;min-width:160px;box-shadow:0 8px 24px #0004}
+.more-actions>div button{text-align:left;white-space:nowrap}
+@media(max-width:750px){.app{padding:12px}.breaker,.unassigned{min-height:82px}.split-slot .breaker{min-height:44px}.handle{min-width:25px}.more-actions summary{font-size:12px}.board{padding:6px}}
