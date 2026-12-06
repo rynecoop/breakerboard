@@ -104,29 +104,29 @@ class BreakerBoard extends HTMLElement {
     if(this.editor) { this.showMessage(); return; }
     const p = this.selectedPanel;
     this.shadowRoot.innerHTML = `<link rel="stylesheet" href="${styleURL}">
-      <main class="app">${this._hass?.panels && this.tagName === "BREAKERBOARD-PANEL" ? button("☰ Home Assistant", "ha-menu", 'aria-label="Open Home Assistant sidebar" class="ha-menu"') : ""}<header><div class="brand"><span class="brand-icon" aria-hidden="true">▥</span><div><span class="eyebrow">YOUR HOME, CIRCUIT BY CIRCUIT</span><h1>BreakerBoard<span class="version">ALPHA</span></h1></div></div>
-      <div class="save-status">${this.dirty ? "Unsaved changes" : "Local to Home Assistant"}${this.editable && this.dirty ? button(this.busy ? "Saving…" : "Save changes", "save", `class="primary" ${this.busy ? "disabled" : ""}`) : ""}</div></header>
+      <main class="app">${this._hass?.panels && this.tagName === "BREAKERBOARD-PANEL" ? button("☰ Home Assistant", "ha-menu", 'aria-label="Open Home Assistant sidebar" class="ha-menu"') : ""}<header><div class="brand"><span class="brand-icon" aria-hidden="true">▥</span><div><span class="eyebrow">YOUR ELECTRICAL DIRECTORY</span><h1>BreakerBoard<span class="version">ALPHA</span></h1></div></div>
+      <div class="save-status">${this.dirty ? "Unsaved changes" : "Saved locally"}${this.editable && this.dirty ? button(this.busy ? "Saving…" : "Save changes", "save", `class="primary" ${this.busy ? "disabled" : ""}`) : ""}</div></header>
       <div id="message" role="status" class="notice" ${this.message ? "" : "hidden"}>${h(this.message)}</div>
       ${!this.doc ? `<section class="empty"><h2>${this.loading ? "Opening your directory…" : "Connect to your directory"}</h2>${button("Retry", "reload")}</section>` : `
       <section class="toolbar"><label class="panel-picker">Panel<select name="panel" aria-label="Panel">${this.doc.panels.map(x=>option(x.id,x.name,this.panelId)).join("")}</select></label>
-      <div class="actions">${this.editable ? button("+ New panel", "new-panel") : ""}${button("Export backup", "export")}${this.editable ? button("Import", "import") : ""}${button("Reload", "reload")}${p ? button("Print sheet", "print", 'class="primary"') : ""}</div></section>
+      <div class="actions">${p ? button("Print sheet", "print", 'class="primary"') : ""}<details class="more-actions"><summary>More options</summary><div>${this.editable ? button("+ New panel", "new-panel") : ""}${button("Export backup", "export")}${this.editable ? button("Import", "import") : ""}${button("Reload", "reload")}</div></details></div></section>
       <nav aria-label="Directory views">${[ ["panel","Panel"],["rooms","Rooms & fixtures"],["search","Find a circuit"],["mapping","Map the house"] ].map(([key,title])=>button(title, `view-${key}`, `aria-pressed="${this.view === key}"`)).join("")}</nav>
-      <div class="searchbar"><input type="search" name="search" aria-label="Search circuits, rooms and fixtures" placeholder="Find a room, outlet, appliance, or breaker…" value="${h(this.query)}"><span>Search ${["panel","mapping"].includes(this.view) ? "this panel" : "all panels"}</span></div>
+      <div class="searchbar"><input type="search" name="search" aria-label="Search circuits, rooms and fixtures" placeholder="Search lights, outlets, rooms…" value="${h(this.query)}"><span>Search ${["panel","mapping"].includes(this.view) ? "this panel" : "all panels"}</span></div>
       <div id="content">${this.content()}</div><footer>Free & open source · Your directory, under your control.<br>Recorded assignments only. Breaker positions do not indicate live power or switching.</footer>
       <input type="file" name="import" accept="application/json,.json" hidden>`}
       </main><dialog aria-labelledby="dialog-title"></dialog>`;
     this.hydrate();
   }
   content() {
-    if(!this.selectedPanel) return `<section class="empty"><span class="empty-icon">▥</span><h2>Every circuit deserves a clear label.</h2><p>Start with a panel. Add breakers as you map your home.</p>${this.editable ? button("Create your first panel", "new-panel", 'class="primary"') : "Ask a Home Assistant administrator to create a panel."}</section>`;
+    if(!this.selectedPanel) return `<section class="empty"><span class="empty-icon">▥</span><h2>Let’s set up your breaker box.</h2><p>Add your breaker box, then label what each breaker powers.</p>${this.editable ? button("Create your first panel", "new-panel", 'class="primary"') : "Ask a Home Assistant administrator to create a panel."}</section>`;
     if(this.view === "mapping") return this.mappingContent();
     if(this.view !== "panel") return this.directoryList();
     const p = this.selectedPanel, mapped = p.circuits.length, verified = p.circuits.filter(c=>c.verified).length;
     return `<div class="panel-title"><div><span class="eyebrow">${h(p.location || "ELECTRICAL DIRECTORY")}</span><h2>${h(p.name)}</h2><p>${p.main_amps ? `${p.main_amps}A main · ` : ""}${p.spaces} spaces · ${mapped} circuits · ${verified} verified</p></div>${this.editable ? button("Panel settings", "edit-panel") : ""}</div>
-    <div class="board"><div class="board-top"><span class="screw"></span><span>PANEL DIRECTORY <small>ODD / EVEN</small></span><span class="screw"></span></div>
+    <div class="board"><div class="board-top"><span class="screw"></span><span>BREAKER DIRECTORY</span><span class="screw"></span></div>
     <div class="board-grid">${Array.from({length:p.spaces},(_,i)=>this.slot(i+1)).join("")}</div>
-    <div class="board-bottom"><span class="screw"></span><span>Tap a circuit to see what it serves</span><span class="screw"></span></div></div>
-    <div class="legend"><span><i class="dot"></i>Verified mapping</span><span><i class="dot pending"></i>Needs verification</span></div>`;
+    <div class="board-bottom"><span class="screw"></span><span>Select a breaker to see what it powers</span><span class="screw"></span></div></div>
+    <div class="legend"><span><i class="dot"></i>Checked</span><span><i class="dot pending"></i>Not checked</span></div>`;
   }
   slot(n) {
     const p = this.selectedPanel;
@@ -135,8 +135,8 @@ class BreakerBoard extends HTMLElement {
     if(covered) return "";
     const poles = cs[0]?.poles || 1;
     const row = Math.ceil(n/2), col = n % 2 ? 1 : 2;
-    return `<div class="slot ${col===2 ? "right" : "left"}" style="grid-row:${row} / span ${poles};grid-column:${col}">${cs.length ? cs.map(c=>`<button class="breaker ${this.query && !this.matchesCircuit(c,this.query) ? "dimmed" : ""}" data-action="circuit" data-id="${h(c.id)}" aria-label="Breaker ${h(label(c))}: ${h(c.name)}">
-      <span class="number">${h(label(c))}</span><span class="circuit-label"><strong>${h(c.name)}</strong><small>${h(rooms(c) || (c.fixtures.length ? "" : "No fixtures recorded"))}</small><span class="mapping"><i class="dot ${c.verified ? "" : "pending"}"></i>${c.verified ? "Verified" : "Check mapping"}${c.fixtures.length ? ` · ${c.fixtures.length} fixtures` : ""}</span>${this.monitorMarkup(c)}</span><span class="handle" aria-hidden="true"><b>${c.amps}</b><i></i><small>AMP</small></span></button>`).join("") : `<button class="unassigned" data-action="empty-slot" data-slot="${n}" ${this.editable ? "" : "disabled"}><span class="number">${n}</span><span>${this.editable ? "+ Add breaker" : "Unassigned"}</span></button>`}${cs.length===1 && cs[0].tandem && this.editable ? button(`+ Add half ${cs[0].tandem === "A" ? "B" : "A"}`, "empty-slot", `class="add-half" data-slot="${n}" data-half="${cs[0].tandem === "A" ? "B" : "A"}"`) : ""}</div>`;
+    return `<div class="slot ${cs.length===2 && cs.every(c=>c.tandem) ? "split-slot" : ""} ${col===2 ? "right" : "left"}" style="grid-row:${row} / span ${poles};grid-column:${col}">${cs.length ? cs.map(c=>`<button class="breaker ${this.query && !this.matchesCircuit(c,this.query) ? "dimmed" : ""}" data-action="circuit" data-id="${h(c.id)}" aria-label="Breaker ${h(label(c))}: ${h(c.name)}">
+      <span class="number">${h(label(c))}</span><span class="circuit-label"><strong>${h(c.name)}</strong><small>${h(rooms(c) || (c.fixtures.length ? "" : ""))}</small><span class="mapping"><i class="dot ${c.verified ? "" : "pending"}"></i>${c.verified ? "Verified" : "Not checked"}${c.fixtures.length ? ` · ${c.fixtures.length} fixtures` : ""}</span>${this.monitorMarkup(c)}</span><span class="handle" aria-hidden="true"><b>${c.amps}</b><i></i><small>AMP</small></span></button>`).join("") : `<button class="unassigned" data-action="empty-slot" data-slot="${n}" ${this.editable ? "" : "disabled"}><span class="number">${n}</span><span>${this.editable ? "+ Add breaker" : "Unassigned"}</span></button>`}${cs.length===1 && cs[0].tandem && this.editable ? button(`+ Add half ${cs[0].tandem === "A" ? "B" : "A"}`, "empty-slot", `class="add-half" data-slot="${n}" data-half="${cs[0].tandem === "A" ? "B" : "A"}"`) : ""}</div>`;
   }
   directoryList() {
     const results = this.doc.panels.flatMap(p=>p.circuits.filter(c=>this.matchesCircuit(c,this.query)).map(c=>({p,c})));
