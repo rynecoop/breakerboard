@@ -8,3 +8,14 @@ dist/
 .verification/
 *-backup.json
 personal/
+
+# Local Home Assistant configuration and sensitive exports
+.env
+.env.*
+!.env.example
+secrets.yaml
+.storage/
+*.pem
+*.key
+source_circuits.json
+home-assistant.log*
