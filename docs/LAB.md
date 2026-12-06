@@ -17,7 +17,7 @@
 - [x] Home Assistant 2025.4.4 and 2026.12.0 runtimes: integration setup/config flow, API permissions,
   real Store persistence, resource serving and unload/reload.
 - [ ] HACS validation against the public repository.
-- [x] hassfest validation in GitHub Actions (initial alpha commit).
+- [x] hassfest validation in GitHub Actions (0.3.0 commit `33f9bb5`, run #5).
 
 Checkboxes describe checks actually completed; update them with recorded evidence.
 
@@ -29,6 +29,8 @@ test equivalents. This does not substitute for HACS installation on real hardwar
 Initial GitHub Actions result: unit checks, Python compilation, install ZIP
 packaging and hassfest passed. HACS validation stopped because the repository
 was private. Make it public and rerun before claiming HACS validation passes.
+
+GitHub Actions [run #5](https://github.com/rynecoop/breakerboard/actions/runs/47340281535) for commit `33f9bb5` passed unit, browser, both runtime matrix jobs and hassfest. The HACS job failed because the repository was private. Household HACS installation and upgrade remain unverified.
 
 The first expanded runtime CI run exposed missing dynamically installed Home
 Assistant dependencies in the shared Python installation. The workflow now
