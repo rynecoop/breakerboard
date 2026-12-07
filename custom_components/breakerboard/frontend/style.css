@@ -24,3 +24,5 @@ header{padding-bottom:16px}.brand-icon{width:46px;height:46px;line-height:44px;f
 .more-actions>div{position:absolute;right:0;top:calc(100% + 6px);z-index:5;display:grid;gap:5px;padding:8px;background:var(--bb-surface);border:1px solid var(--bb-line);border-radius:10px;min-width:160px;box-shadow:0 8px 24px #0004}
 .more-actions>div button{text-align:left;white-space:nowrap}
 @media(max-width:750px){.app{padding:12px}.breaker,.unassigned{min-height:82px}.split-slot .breaker{min-height:44px}.handle{min-width:25px}.more-actions summary{font-size:12px}.board{padding:6px}}
+
+.quick-label-grid{display:grid;gap:8px}.quick-label-row{display:grid;grid-template-columns:32px minmax(0,1fr) 88px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--bb-line)}.quick-label-row label{margin:0}.quick-label-row strong{text-align:center;color:var(--bb-muted)}.panel-title .actions{justify-content:flex-end}@media(max-width:480px){.quick-label-row{grid-template-columns:24px minmax(0,1fr) 65px;gap:6px}.panel-title{align-items:flex-start;gap:8px}.panel-title .actions{flex-direction:column}}
