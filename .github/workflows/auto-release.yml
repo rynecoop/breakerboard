@@ -48,12 +48,15 @@ jobs:
           fi
           last=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
           range="${last:+$last..}HEAD"
+          # With no release yet, compare against the empty tree.
+          base="${last:-$(git hash-object -t tree /dev/null)}"
           if [ "$release" = true ] && [ "$EVENT" != "workflow_dispatch" ]; then
-            if [ -z "$(git diff --name-only $range -- custom_components)" ]; then
+            if [ -z "$(git diff --name-only "$base" HEAD -- custom_components)" ]; then
               echo "No integration changes since ${last:-the first commit}."
               release=false
-            elif git log --format=%B $range | grep -qi '\[skip release\]'; then
-              echo "A commit asked to skip this release."
+            elif git log -1 --format=%B HEAD | grep -qi '\[skip release\]'; then
+              # Only the newest commit counts, so a held change ships with the next one.
+              echo "The latest commit asked to skip this release."
               release=false
             fi
           fi
