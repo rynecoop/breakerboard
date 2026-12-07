@@ -83,7 +83,7 @@ converted directory does not edit old helper entities or dashboards.
 - Verify current Home Assistant support; do not claim versions that have not run.
 - Publish a tagged alpha GitHub Release with the integration ZIP and clear limitations.
 - Test the release update path through HACS.
-- Supply Home Assistant brand assets, clear outstanding validator issues and follow
+- [x] Supply brand assets (`custom_components/breakerboard/brand/`), clear outstanding validator issues and follow
   HACS's separate submission process for default-catalog inclusion.
 
 ## Reference documentation
