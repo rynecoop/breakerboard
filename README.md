@@ -190,4 +190,14 @@ python3 -m playwright install chromium
 python3 tests/browser_smoke.py
 ```
 
+### Releasing
+
+Releases are automatic. When a change to `custom_components/` reaches `main` and
+the Checks workflow passes, **Auto release** bumps the patch version in every
+file, adds a CHANGELOG entry from the commit messages, tags `vX.Y.Z` and
+publishes a GitHub release with the install ZIP. HACS then offers the update.
+Changes only to docs, tests or CI do not release. Put `[skip release]` in a
+commit message to hold a change back. For a minor or major version, open
+**Actions → Auto release → Run workflow** and choose the bump.
+
 See [LAB.md](docs/LAB.md), [ROADMAP.md](docs/ROADMAP.md), [CONTRIBUTING.md](CONTRIBUTING.md), [privacy and storage](docs/PRIVACY.md) and [security reporting](SECURITY.md). Please use generic examples in issues and screenshots.
