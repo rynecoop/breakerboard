@@ -34,7 +34,7 @@ async def main():
         }""")
         await page.screenshot(path=str(OUT / "desktop.png"), full_page=True)
         await page.screenshot(path=str(OUT / "panel-preview.png"))
-        await page.get_by_role("button", name="Find a circuit", exact=True).click()
+        await page.get_by_role("button", name="Find a breaker", exact=True).click()
         search = page.get_by_role("searchbox")
         await search.fill("Workbench")
         assert await page.locator(".result").count() == 1
@@ -43,16 +43,15 @@ async def main():
         await page.get_by_role("button", name="+ Add fixture", exact=True).click()
         await page.get_by_label("Room", exact=True).last.fill("Garage")
         await page.get_by_label("Fixture / location", exact=True).last.fill("Outlet beside entry door")
-        await page.get_by_role("button", name="Apply circuit", exact=True).click()
-        await page.get_by_role("button", name="Save changes", exact=True).click()
+        await page.get_by_role("button", name="Save breaker", exact=True).click()
         await page.get_by_role("status").filter(has_text="Directory saved").wait_for()
         await page.reload()
-        await page.get_by_role("button", name="Rooms & fixtures", exact=True).click()
+        await page.get_by_role("button", name="Rooms", exact=True).click()
         await page.get_by_text("Outlet beside entry door", exact=True).wait_for()
         await page.get_by_role("button", name="Panel", exact=True).click()
         await page.get_by_role("button", name="Breaker 29A: Storage lights", exact=True).click()
         await page.get_by_label("Starting space", exact=True).fill("2")
-        await page.get_by_role("button", name="Apply circuit", exact=True).click()
+        await page.get_by_role("button", name="Save breaker", exact=True).click()
         await page.locator(".form-error").filter(has_text="Overlapping").wait_for()
         await page.get_by_role("button", name="Close", exact=True).click()
         # A phone sees both sides and all actions without horizontal overflow.
@@ -72,13 +71,13 @@ async def main():
         await page.get_by_role("button", name="Duplicate fixture", exact=True).last.click()
         assert await page.get_by_label("Fixture / location", exact=True).last.input_value() == "Outlet #4"
         assert await page.get_by_label("Room", exact=True).last.input_value() == "Kitchen"
+        await page.get_by_text("Notes and checked date", exact=True).click()
         await page.get_by_role("button", name="I checked this today", exact=True).click()
         assert await page.get_by_label("Mapping verified on (leave blank until checked)").input_value()
-        await page.get_by_role("button", name="Apply circuit", exact=True).click()
-        await page.get_by_role("button", name="Save changes", exact=True).click()
+        await page.get_by_role("button", name="Save breaker", exact=True).click()
         await page.get_by_role("status").filter(has_text="Directory saved").wait_for()
         # The guided queue advances after applying an explicitly verified circuit.
-        await page.get_by_role("button", name="Map the house", exact=True).click()
+        await page.get_by_role("button", name="Check labels", exact=True).click()
         await page.screenshot(path=str(OUT / "mapping-preview.png"), full_page=True)
         await page.get_by_role("button", name="Review next circuit", exact=True).click()
         assert await page.get_by_label("Circuit name", exact=True).input_value() == "Kitchen & dining lights"
@@ -86,7 +85,6 @@ async def main():
         await page.get_by_role("button", name="Apply & next unchecked", exact=True).click()
         assert await page.get_by_label("Circuit name", exact=True).input_value() == "Bedrooms"
         await page.get_by_role("button", name="Close", exact=True).click()
-        await page.get_by_role("button", name="Save changes", exact=True).click()
         await page.get_by_role("status").filter(has_text="Directory saved").wait_for()
         await page.get_by_role("button", name="Panel", exact=True).click()
         await page.get_by_role("button", name="Print sheet", exact=True).click()
@@ -137,18 +135,17 @@ async def main():
         await other.get_by_role("heading", name="Main panel", exact=True).wait_for()
         await page.get_by_role("button", name="Breaker 1: Kitchen counter", exact=True).click()
         await page.get_by_label("Circuit name", exact=True).fill("Local unsaved edit")
-        await page.get_by_role("button", name="Apply circuit", exact=True).click()
         await other.get_by_role("button", name="Breaker 1: Kitchen counter", exact=True).click()
         await other.get_by_label("Circuit name", exact=True).fill("Other device saved edit")
-        await other.get_by_role("button", name="Apply circuit", exact=True).click()
-        await other.get_by_role("button", name="Save changes", exact=True).click()
+        await other.get_by_role("button", name="Save breaker", exact=True).click()
         await other.get_by_role("status").filter(has_text="Directory saved").wait_for()
-        await page.get_by_role("button", name="Save changes", exact=True).click()
+        await page.get_by_role("button", name="Save breaker", exact=True).click()
         await page.get_by_role("status").filter(has_text="Someone else saved changes").wait_for()
         assert await page.get_by_role("button", name="Breaker 1: Local unsaved edit", exact=True).count() == 1
         # Export keeps the staged edit, and valid imports require an explicit save.
+        await page.locator(".more-actions summary").click()
         async with page.expect_download() as export_info:
-            await page.get_by_role("button", name="Export backup", exact=True).click()
+            await page.get_by_role("button", name="Back up directory", exact=True).click()
         exported = await export_info.value
         backup_path = OUT / "generic-test-backup.json"
         await exported.save_as(backup_path)
@@ -156,6 +153,7 @@ async def main():
         exported_doc = json.loads(backup_path.read_text())
         assert exported_doc["panels"][0]["circuits"][0]["name"] == "Local unsaved edit"
         page.once("dialog", lambda dialog: dialog.accept())
+        await page.locator(".more-actions summary").click()
         await page.get_by_role("button", name="Reload", exact=True).click()
         await page.get_by_role("button", name="Breaker 1: Other device saved edit", exact=True).wait_for()
         page.once("dialog", lambda dialog: dialog.accept())
@@ -164,11 +162,15 @@ async def main():
         await page.get_by_role("button", name="Save changes", exact=True).click()
         await page.get_by_role("status").filter(has_text="Directory saved").wait_for()
         # New panel creation also works entirely through the UI.
+        await page.locator(".more-actions summary").click()
         await page.get_by_role("button", name="+ New panel", exact=True).click()
         await page.get_by_label("Panel name", exact=True).fill("Workshop subpanel")
-        await page.get_by_role("button", name="Apply panel", exact=True).click()
+        await page.get_by_role("button", name="Save panel", exact=True).click()
+        await page.get_by_role("heading", name="Label your breakers", exact=True).wait_for()
+        await page.get_by_label("Breaker name", exact=True).first.fill("Workshop lights")
+        await page.get_by_label("Amps", exact=True).first.fill("15")
+        await page.get_by_role("button", name="Apply labels", exact=True).click()
         await page.get_by_role("heading", name="Workshop subpanel", exact=True).wait_for()
-        await page.get_by_role("button", name="Save changes", exact=True).click()
         await page.get_by_role("status").filter(has_text="Directory saved").wait_for()
         # Photos, device/entity mappings and whole-circuit monitoring share one workflow.
         await page.get_by_label("Panel", exact=True).select_option("main-panel")
@@ -181,29 +183,29 @@ async def main():
         await page.get_by_label("Home Assistant entity", exact=True).first.fill("sensor.counter_plug_power")
         await page.get_by_label("Home Assistant entity", exact=True).first.press("Tab")
         await page.get_by_label("Whole-circuit power sensor", exact=True).fill("sensor.kitchen_circuit_energy")
-        await page.get_by_role("button", name="Apply circuit", exact=True).click()
+        await page.get_by_role("button", name="Save breaker", exact=True).click()
         await page.locator(".form-error").filter(has_text="Choose a power sensor").wait_for()
         await page.get_by_label("Whole-circuit power sensor", exact=True).fill("sensor.kitchen_circuit_power")
         photo_path = OUT / "generic-fixture.jpg"
         Image.new("RGB", (100, 80), "gray").save(photo_path)
         await page.locator('[data-photo-input="0"]').set_input_files(photo_path)
         await page.wait_for_function("() => { const img=document.querySelector('breakerboard-panel').shadowRoot.querySelector('.photo-editor img'); return img && img.complete && img.naturalWidth>0; }")
-        await page.get_by_role("button", name="Apply circuit", exact=True).click()
-        await page.get_by_role("button", name="Save changes", exact=True).click()
+        await page.get_by_role("button", name="Save breaker", exact=True).click()
         await page.get_by_role("status").filter(has_text="Directory saved").wait_for()
         # Incoming HA state changes update readings without adding a smart plug's 30 W.
         await page.locator("breakerboard-panel").evaluate("e => { const current=e._hass; e.hass={...current,states:{...current.states,'sensor.kitchen_circuit_power':{...current.states['sensor.kitchen_circuit_power'],state:'410'}}}; }")
         assert "410 W" in await breaker.inner_text()
         assert "440 W" not in await breaker.inner_text()
-        await page.get_by_role("button", name="Rooms & fixtures", exact=True).click()
+        await page.get_by_role("button", name="Rooms", exact=True).click()
         await page.wait_for_function("() => { const img=document.querySelector('breakerboard-panel').shadowRoot.querySelector('img.thumbnail'); return img && img.complete && img.naturalWidth>0; }")
         await page.evaluate("window.addEventListener('hass-more-info',e=>{window.openedBreakerBoardEntity=e.detail.entityId;});")
         await page.get_by_role("button", name="Counter plug power", exact=True).first.click()
         assert await page.evaluate("window.openedBreakerBoardEntity") == "sensor.counter_plug_power"
         await page.screenshot(path=str(OUT / "connections-preview.png"), full_page=True)
         # A photo export restores onto an installation whose photo directory is empty.
+        await page.locator(".more-actions summary").click()
         async with page.expect_download() as media_export_info:
-            await page.get_by_role("button", name="Export backup", exact=True).click()
+            await page.get_by_role("button", name="Back up directory", exact=True).click()
         media_export = await media_export_info.value
         media_path = OUT / "generic-photo-backup.json"
         await media_export.save_as(media_path)
@@ -228,8 +230,7 @@ async def main():
         await breaker.click()
         await page.get_by_label("Whole-circuit power sensor", exact=True).fill("")
         await page.get_by_label("Whole-circuit energy sensor", exact=True).fill("")
-        await page.get_by_role("button", name="Apply circuit", exact=True).click()
-        await page.get_by_role("button", name="Save changes", exact=True).click()
+        await page.get_by_role("button", name="Save breaker", exact=True).click()
         await page.get_by_role("status").filter(has_text="Directory saved").wait_for()
         assert not await breaker.locator(".monitor-readings").inner_text()
         assert not errors, errors
