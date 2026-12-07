@@ -122,7 +122,7 @@ class BreakerBoard extends HTMLElement {
     if(this.view === "mapping") return this.mappingContent();
     if(this.view !== "panel") return this.directoryList();
     const p = this.selectedPanel, mapped = p.circuits.length, verified = p.circuits.filter(c=>c.verified).length;
-    return `<div class="panel-title"><div><span class="eyebrow">${h(p.location || "ELECTRICAL DIRECTORY")}</span><h2>${h(p.name)}</h2><p>${p.main_amps ? `${p.main_amps}A main · ` : ""}${p.spaces} spaces · ${mapped} circuits · ${verified} verified</p></div>${this.editable ? button("Panel settings", "edit-panel") : ""}</div>
+    return `<div class="panel-title"><div><span class="eyebrow">${h(p.location || "ELECTRICAL DIRECTORY")}</span><h2>${h(p.name)}</h2><p>${p.main_amps ? `${p.main_amps}A main · ` : ""}${p.spaces} spaces · ${mapped} circuits · ${verified} verified</p></div>${this.editable ? `<div class="actions">${button("Quick label","quick-label",'class="primary"')}${button("Panel settings", "edit-panel")}</div>` : ""}</div>
     <div class="board"><div class="board-top"><span class="screw"></span><span>BREAKER DIRECTORY</span><span class="screw"></span></div>
     <div class="board-grid">${Array.from({length:p.spaces},(_,i)=>this.slot(i+1)).join("")}</div>
     <div class="board-bottom"><span class="screw"></span><span>Select a breaker to see what it powers</span><span class="screw"></span></div></div>
@@ -259,6 +259,7 @@ class BreakerBoard extends HTMLElement {
       if(action === "ha-menu") this.dispatchEvent(new CustomEvent("hass-toggle-menu",{bubbles:true,composed:true}));
       else if(action.startsWith("view-")) { this.view = action.slice(5); this.render(); }
       else if(action === "new-panel") this.panelDialog();
+      else if(action === "quick-label" && this.editable) this.quickLabelDialog();
       else if(action === "edit-panel") this.panelDialog(this.selectedPanel);
       else if(action === "circuit") {
         if(target.dataset.panel) this.panelId = target.dataset.panel;
@@ -319,6 +320,14 @@ class BreakerBoard extends HTMLElement {
   }
   closeDialog() {
     this.shadowRoot.querySelector("dialog")?.close(); this.editor = null; this.dialogMode = null; this.render();
+  }
+  quickLabelDialog() {
+    const p=this.selectedPanel;
+    if(!p || !this.editable) return;
+    const occupied=new Set(p.circuits.flatMap(c=>Array.from({length:c.poles},(_,i)=>c.slot+i*2)));
+    const slots=Array.from({length:p.spaces},(_,i)=>i+1).filter(n=>!occupied.has(n));
+    this.editor={type:"quick-label",slots};
+    this.openDialog(`<form id="quick-label-form"><div class="dialog-head"><div><h2 id="dialog-title">Label your breakers</h2><p class="hint">Enter names for standard single-space breakers. Leave unknown or empty spaces blank. Use the panel editor for double-pole or tandem breakers.</p></div>${button("Close","cancel")}</div><div class="quick-label-grid">${slots.map(n=>`<div class="quick-label-row"><strong>${n}</strong>${field("name-"+n,"Breaker name","","text",'maxlength="200" placeholder="Kitchen lights"')}${field("amps-"+n,"Amps","","number",'min="1" max="1200" placeholder="15"') }</div>`).join("") || "<p>No empty spaces remain.</p>"}</div><p class="form-error" role="alert"></p><div class="dialog-actions"><button type="submit" class="primary">Apply labels</button></div><p class="hint">Review the panel, then Save changes.</p></form>`,"quick-label");
   }
   panelDialog(p) {
     this.editor = {type:"panel",value:p ? clone(p) : {id:uid(),name:"Main panel",location:"",spaces:30,main_amps:0,circuits:[]}};
@@ -385,7 +394,16 @@ class BreakerBoard extends HTMLElement {
     event.preventDefault();
     if(this.busy) return;
     try {
-      if(event.target.id === "panel-form") {
+      if(event.target.id === "quick-label-form") {
+        const data=new FormData(event.target), candidate=clone(this.doc), p=candidate.panels.find(x=>x.id===this.panelId);
+        for(const slot of this.editor.slots) {
+          const name=String(data.get("name-"+slot)||"").trim(), amps=Number(data.get("amps-"+slot));
+          if(!name) continue;
+          if(!Number.isInteger(amps)||amps<1||amps>1200) throw new Error("Enter the marked amperage for breaker "+slot+".");
+          p.circuits.push({id:uid(),slot,poles:1,tandem:"",amps,name,notes:"",verified:"",fixtures:[]});
+        }
+        this.doc=validate(candidate); this.dirty=true; this.closeDialog();
+      } else if(event.target.id === "panel-form") {
         const data = new FormData(event.target), p = this.editor.value;
         Object.assign(p,{name:data.get("name"),location:data.get("location"),spaces:Number(data.get("spaces")),main_amps:Number(data.get("main_amps"))});
         const candidate = clone(this.doc), i = candidate.panels.findIndex(x=>x.id===p.id);
