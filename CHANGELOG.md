@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1 — HACS packaging
+
+- First release that includes the integration's brand icons, so Home Assistant
+  and HACS show the BreakerBoard logo.
+- Releases are now built automatically from version tags, with the install ZIP
+  attached.
+
 ## 0.4.0 — quicker setup, automatic saving and undo
 
 - Save panel and breaker edits automatically, still refusing to overwrite a

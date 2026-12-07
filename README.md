@@ -6,7 +6,7 @@
 
 A free, open-source electrical panel directory for Home Assistant. Build a visual panel, tap a breaker to document its lights and outlets, find circuits by room, and print a sheet for the panel door. No subscription, separate account, cloud service, tracking, monitoring hardware, or runtime JavaScript dependencies.
 
-**Status: 0.4.0 release candidate — validation in progress.** The first implementation includes automated data, browser and integration checks. It still needs installation testing through HACS on real household Home Assistant systems. See [the lab checklist](docs/LAB.md) for exact validation and release gates. This project is independent of the commercial Breaker Box app and does not use its code, artwork or branding.
+**Status: 0.4.1 — early release, validation in progress.** The first implementation includes automated data, browser and integration checks. It still needs installation testing through HACS on real household Home Assistant systems. See [the lab checklist](docs/LAB.md) for exact validation and release gates. This project is independent of the commercial Breaker Box app and does not use its code, artwork or branding.
 
 ![BreakerBoard visual panel](docs/images/panel.png)
 
@@ -65,7 +65,7 @@ The install ZIP uses that same `custom_components/breakerboard/` layout; extract
 Register this JavaScript module under dashboard resources:
 
 ```text
-/breakerboard_static/breakerboard.js?v=0.4.0
+/breakerboard_static/breakerboard.js?v=0.4.1
 ```
 
 Then add a manual card:
