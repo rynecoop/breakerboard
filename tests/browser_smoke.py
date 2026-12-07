@@ -234,6 +234,16 @@ async def main():
         await page.get_by_role("button", name="Save breaker", exact=True).click()
         await page.get_by_role("status").filter(has_text="Directory saved").wait_for()
         assert not await breaker.locator(".monitor-readings").inner_text()
+        # Energy directory and undo must reflect the persisted circuit state.
+        await page.get_by_role("button", name="Energy", exact=True).click()
+        await page.get_by_text("No energy sensors linked.", exact=False).wait_for()
+        await page.locator(".more-actions summary").click()
+        await page.get_by_role("button", name="Undo last saved change", exact=True).click()
+        await page.get_by_role("status").filter(has_text="Directory saved").wait_for()
+        await page.get_by_role("button", name="Panel", exact=True).click()
+        assert "410 W" in await breaker.inner_text()
+        await page.get_by_role("button", name="Energy", exact=True).click()
+        await page.get_by_text("Local unsaved edit", exact=True).first.wait_for()
         assert not errors, errors
         print("PASS: full directory workflows, guided mapping, printing, photo upload/export/restore, read-only photo viewing, device/entity mapping, native entity details and optional live circuit monitors")
         await browser.close()
