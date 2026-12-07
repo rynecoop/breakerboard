@@ -327,7 +327,7 @@ class BreakerBoard extends HTMLElement {
     const occupied=new Set(p.circuits.flatMap(c=>Array.from({length:c.poles},(_,i)=>c.slot+i*2)));
     const slots=Array.from({length:p.spaces},(_,i)=>i+1).filter(n=>!occupied.has(n));
     this.editor={type:"quick-label",slots};
-    this.openDialog(`<form id="quick-label-form"><div class="dialog-head"><div><h2 id="dialog-title">Label your breakers</h2><p class="hint">Enter names for standard single-space breakers. Leave unknown or empty spaces blank. Use the panel editor for double-pole or tandem breakers.</p></div>${button("Close","cancel")}</div><div class="quick-label-grid">${slots.map(n=>`<div class="quick-label-row"><strong>${n}</strong>${field("name-"+n,"Breaker name","","text",'maxlength="200" placeholder="Kitchen lights"')}${field("amps-"+n,"Amps","","number",'min="1" max="1200" placeholder="15"') }</div>`).join("") || "<p>No empty spaces remain.</p>"}</div><p class="form-error" role="alert"></p><div class="dialog-actions"><button type="submit" class="primary">Apply labels</button></div><p class="hint">Review the panel, then Save changes.</p></form>`,"quick-label");
+    this.openDialog(`<form id="quick-label-form"><div class="dialog-head"><div><h2 id="dialog-title">Label your breakers</h2><p class="hint">Enter names for standard single-space breakers. Leave unknown or empty spaces blank. Use the panel editor for double-pole or tandem breakers.</p></div>${button("Close","cancel")}</div><div class="quick-label-grid">${slots.map(n=>`<div class="quick-label-row"><strong>${n}</strong>${field("name-"+n,"Breaker name","","text",'maxlength="200" placeholder="Kitchen lights"')}${field("amps-"+n,"Amps","","number",'min="1" max="1200" placeholder="15"') }</div>`).join("") || "<p>No empty spaces remain.</p>"}</div><p class="form-error" role="alert"></p><div class="dialog-actions"><button type="submit" class="primary">Apply labels</button></div><p class="hint">Labels are saved when you apply them.</p></form>`,"quick-label");
   }
   panelDialog(p) {
     this.editor = {type:"panel",value:p ? clone(p) : {id:uid(),name:"Main panel",location:"",spaces:30,main_amps:0,circuits:[]}};
@@ -335,7 +335,7 @@ class BreakerBoard extends HTMLElement {
     this.openDialog(`<form id="panel-form"><div class="dialog-head"><div><span class="eyebrow">MAKE IT YOURS</span><h2 id="dialog-title">${p ? "Panel settings" : "Create a panel"}</h2></div>${button("Close", "cancel")}</div>
       ${field("name","Panel name",v.name,"text",'required maxlength="200" placeholder="Main panel"')}${field("location","Location",v.location,"text",'maxlength="200" placeholder="Basement"')}
       <div class="form-grid">${field("spaces","How many breaker spaces?",v.spaces,"number",'min="2" max="120" step="2" required')}${field("main_amps","Main breaker amps (0 if unknown)",v.main_amps,"number",'min="0" max="2000" required')}</div>
-      <p class="hint">US layout: odd spaces left, even spaces right. Resizing keeps existing breakers and rejects layouts that no longer fit.</p><p class="form-error" role="alert"></p><div class="dialog-actions">${p ? button("Delete panel", "remove-panel", 'class="danger"') : ""}<button class="primary" type="submit">Apply panel</button></div></form>`,"panel");
+      <p class="hint">US layout: odd spaces left, even spaces right. Resizing keeps existing breakers and rejects layouts that no longer fit.</p><p class="form-error" role="alert"></p><div class="dialog-actions">${p ? button("Delete panel", "remove-panel", 'class="danger"') : ""}<button class="primary" type="submit">Save panel</button></div></form>`,"panel");
   }
   circuitDialog(c) {
     this.editor = {type:"circuit",value:clone(c)};
@@ -362,7 +362,7 @@ class BreakerBoard extends HTMLElement {
       <details class="batch-add"><summary>Add numbered fixtures in a batch</summary><p class="hint">For example, add Outlet #1 through #6 together. Numbering continues across circuits in the same room.</p><div class="form-grid">${field("batch-room","Batch room",b.room,"text",'maxlength="200" list="room-options" placeholder="Kitchen"')}${field("batch-prefix","Fixture label",b.prefix,"text",'maxlength="180" placeholder="Outlet"')}</div><div class="form-grid three"><label>Batch type<select name="batch-kind" aria-label="Batch type">${kinds.map(k=>option(k,k,b.kind)).join("")}</select></label>${field("batch-count","How many?",b.count,"number",'min="1" max="100"')}${field("batch-start","Start at (blank = next)",b.start,"number",'min="1" max="99999"')}</div>${button("Add numbered fixtures","add-numbered")}</details>
       <div class="section-head"><h3>Connected items <small>${c.fixtures.length}</small></h3>${button("+ Add fixture","add-fixture")}</div>
       <div class="fixtures">${c.fixtures.map((f,i)=>`<fieldset><legend>Fixture ${i+1}</legend><div class="form-grid">${field(`room-${i}`,"Room",f.room,"text",'required maxlength="200" list="room-options" placeholder="Kitchen"')}${field(`fixture-${i}`,"Fixture / location",f.name,"text",'required maxlength="200" placeholder="Outlet beside refrigerator"')}</div><div class="form-grid"><label>Type<select name="kind-${i}">${kinds.map(k=>option(k,k,f.kind)).join("")}</select></label>${field(`fixture-notes-${i}`,"Notes",f.notes,"text",'maxlength="2000" placeholder="GFCI protected, etc."')}</div>${this.connectionFields(f,i)}<div class="photo-editor">${f.photo_id ? this.photoMarkup(f) : ""}<input type="file" accept="image/*" data-photo-input="${i}" hidden><div class="photo-actions">${button(f.photo_id ? "Replace photo" : "Add photo","choose-photo",`data-index="${i}"`)}${f.photo_id ? button("Remove photo","remove-photo",`data-index="${i}" class="text-button danger"`) : ""}<span class="photo-status" data-photo-status="${i}" role="status"></span></div></div><div class="fixture-actions">${button("Duplicate fixture","duplicate-fixture",`class="text-button" data-index="${i}"`)}${button("Remove fixture","remove-fixture",`class="text-button danger" data-index="${i}"`)}</div></fieldset>`).join("") || '<p class="hint">Add lights, outlets or appliances to make this breaker easier to find.</p>'}</div>
-      <p class="form-error" role="alert"></p><div class="dialog-actions">${this.selectedPanel.circuits.some(x=>x.id===c.id) ? button("Delete circuit","remove-circuit",'class="danger"') : ""}<button type="submit" class="primary">Apply circuit</button>${this.view==="mapping" ? '<button type="submit" name="flow" value="next">Apply & next unchecked</button>' : ""}</div><p class="hint">Apply stages your edit. Use Save changes to store it in Home Assistant.</p></form>`,"circuit");
+      <p class="form-error" role="alert"></p><div class="dialog-actions">${this.selectedPanel.circuits.some(x=>x.id===c.id) ? button("Delete circuit","remove-circuit",'class="danger"') : ""}<button type="submit" class="primary">Save breaker</button>${this.view==="mapping" ? '<button type="submit" name="flow" value="next">Apply & next unchecked</button>' : ""}</div><p class="hint">Changes are saved automatically. If saving fails, your edits remain available to retry.</p></form>`,"circuit");
   }
   addNumbered() {
     this.readCircuitForm();
@@ -391,7 +391,7 @@ class BreakerBoard extends HTMLElement {
       optional(f,"entity_id",entity);optional(f,"device_id",device || known?.device_id || "");
     });
   }
-  submitted(event) {
+  async submitted(event) {
     event.preventDefault();
     if(this.busy) return;
     try {
@@ -404,13 +404,15 @@ class BreakerBoard extends HTMLElement {
           p.circuits.push({id:uid(),slot,poles:1,tandem:"",amps,name,notes:"",verified:"",fixtures:[]});
         }
         this.doc=validate(candidate); this.dirty=true; this.closeDialog();
+        await this.save();
       } else if(event.target.id === "panel-form") {
         const data = new FormData(event.target), p = this.editor.value;
         Object.assign(p,{name:data.get("name"),location:data.get("location"),spaces:Number(data.get("spaces")),main_amps:Number(data.get("main_amps"))});
         const candidate = clone(this.doc), i = candidate.panels.findIndex(x=>x.id===p.id);
         if(i<0) candidate.panels.push(p); else candidate.panels[i]=p;
         this.doc = validate(candidate); this.panelId = p.id; this.dirty = true; this.closeDialog();
-        if(i<0) this.quickLabelDialog();
+        await this.save();
+        if(i<0 && !this.dirty) this.quickLabelDialog();
       } else if(event.target.id === "circuit-form") {
         this.readCircuitForm();
         const candidate = clone(this.doc), p = candidate.panels.find(x=>x.id===this.panelId), c = this.editor.value;
@@ -420,7 +422,8 @@ class BreakerBoard extends HTMLElement {
         this.lastRoom=c.fixtures.at(-1)?.room || this.lastRoom;
         const advance=event.submitter?.value === "next", previousId=c.id;
         this.closeDialog();
-        if(advance) this.reviewNext(previousId);
+        await this.save();
+        if(advance && !this.dirty) this.reviewNext(previousId);
       } else if(event.target.id === "print-form") {
         const data=new FormData(event.target);
         const units=data.get("units"), settings=printOptions({width:Number(data.get("width"))/(units==="mm" ? 25.4 : 1),font:data.get("font"),details:data.has("details"),paper:data.get("paper"),orientation:data.get("orientation"),cutline:data.has("cutline")});
