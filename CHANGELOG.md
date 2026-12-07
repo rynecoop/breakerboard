@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0 — quicker setup, automatic saving and undo
+
+- Save panel and breaker edits automatically, still refusing to overwrite a
+  newer revision saved from another device. Failed saves keep edits for retry.
+- Undo the most recent saved change during the current session.
+- Add Quick label for naming several empty standard spaces at once, and guide
+  new panels straight into it.
+- Suggest Home Assistant areas as room names.
+- Add an optional Energy view listing breakers with linked power/energy sensors.
+- Simplify the main directory: maintenance actions live under More options,
+  breaker cards are more compact and optional notes are collapsed.
+- Fix a collision with Home Assistant's custom panel properties.
+- Ship brand icons inside the integration for Home Assistant and HACS.
+- Refresh frontend cache keys so browsers load the new version after upgrading.
+
 ## 0.3.0 — device mapping, photos and optional circuit monitoring
 
 - Link fixtures to Home Assistant devices and entities; open native details and

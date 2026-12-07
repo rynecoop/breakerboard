@@ -14,7 +14,6 @@ A free, open-source electrical panel directory for Home Assistant. Build a visua
 
 - Quick labeling of empty standard breaker spaces, guided first-panel setup and automatic saving with revision checks.
 - Optional energy directory and undo of the previous saved change during the current session.
-
 - Visual US-style panels with odd spaces on the left and even spaces on the right.
 - Multiple named panels, locations, main ratings and custom even space counts (2–120).
 - One-, two- and three-pole circuits; multi-pole breakers occupy adjacent rows on the same side.
@@ -41,11 +40,13 @@ BreakerBoard records assignments and can display readings supplied by existing H
 
 ### HACS custom repository
 
-The GitHub repository must be public for HACS to fetch it. Custom repository installation does not imply approval or inclusion in the HACS default catalog.
+[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=rynecoop&repository=breakerboard&category=integration)
 
-1. In HACS, open **Custom repositories**.
-2. Add `https://github.com/rynecoop/breakerboard`, category **Integration**.
-3. Download **BreakerBoard**, then restart Home Assistant.
+Until BreakerBoard is listed in the HACS default catalog, add it as a custom repository:
+
+1. In HACS, open the **⋮** menu → **Custom repositories**.
+2. Add `https://github.com/rynecoop/breakerboard`, type **Integration**.
+3. Search HACS for and download **BreakerBoard**, then restart Home Assistant.
 4. Go to **Settings → Devices & services → Add integration → BreakerBoard**.
 5. Open **BreakerBoard** in the sidebar. Create a panel and add its circuits.
 
@@ -81,18 +82,18 @@ type: custom:breakerboard-card
 
 ## Everyday workflow
 
-1. Create a panel with its actual number of numbered spaces.
-2. Tap an empty space. Enter the breaker name, rating and pole count.
+1. Create a panel with its actual number of numbered spaces. A new panel opens **Quick label** so you can name several empty spaces at once.
+2. Tap a space to open the breaker. Enter its name, rating and pole count.
 3. Add individual fixtures: for example, **Kitchen → Outlet beside refrigerator → outlet**.
 4. Enter a verification date only after checking the assignment.
-5. Choose **Apply circuit**, then **Save changes** to commit the staged edits.
-6. Search the directory or open **Rooms & fixtures** when you need to find a breaker.
+5. Choose **Save breaker**. Changes are saved to Home Assistant automatically.
+6. Use **Find a breaker** or **Rooms** when you need to locate a circuit.
 
-For faster setup, open **Map the house → Review next circuit**. In the circuit editor, expand **Add numbered fixtures in a batch** to create a set such as Outlet #1–#6. Numbering continues across circuits in the same room; explicit duplicate numbers are rejected. Room fields suggest previously used room names. **Duplicate fixture** preserves its type and notes while assigning a fresh name and ID.
+For faster setup, open **Check labels → Review next circuit**. In the breaker editor, expand **Add numbered fixtures in a batch** to create a set such as Outlet #1–#6. Numbering continues across circuits in the same room; explicit duplicate numbers are rejected. Room fields suggest previously used room names and Home Assistant areas. **Duplicate fixture** preserves its type and notes while assigning a fresh name and ID.
 
-Changing a circuit assignment or adding, removing or editing mapped fixtures clears its previous verification date. After checking the mapping, choose **I checked this today**. **Apply & next unchecked** stages the change and moves to another pending circuit. Use **Save changes** to keep the batch of edits.
+Changing a circuit assignment or adding, removing or editing mapped fixtures clears its previous verification date. After checking the mapping, choose **I checked this today**. **Apply & next unchecked** saves the change and moves to another pending circuit.
 
-Edits remain staged until **Save changes** succeeds. Failed saves keep your work visible. If another device saves first, export your work before reloading; BreakerBoard refuses to overwrite that newer revision. Import replaces the whole directory after confirmation and remains staged until saved. Export includes staged changes.
+Every save is checked against the directory's current revision. If saving fails, your edits stay visible with a **Save changes** button to retry. If another device saved first, BreakerBoard refuses to overwrite that newer revision; back up your work before reloading. **More options → Undo last saved change** reverts the most recent save made in the current session. **Restore directory** replaces the whole directory after confirmation. **Back up directory** exports the current directory.
 
 ## Devices, photos and optional energy monitoring
 
@@ -150,7 +151,7 @@ Open `http://127.0.0.1:8099/demo/`. The demo runs the same frontend against gene
 
 ## Backup and removal
 
-Use **Export backup** for a portable JSON copy. Integration storage lives in Home Assistant's `.storage/breakerboard.directory`; photo assets live in `.storage/breakerboard_photos/`. Both are inside the Home Assistant configuration directory and included in full configuration backups. Do not edit stored data while Home Assistant is running. Removing the integration hides the sidebar and disables its API; it preserves stored directories and photos for re-adding. Avoid committing personal exports to GitHub.
+Use **More options → Back up directory** for a portable JSON copy. Integration storage lives in Home Assistant's `.storage/breakerboard.directory`; photo assets live in `.storage/breakerboard_photos/`. Both are inside the Home Assistant configuration directory and included in full configuration backups. Do not edit stored data while Home Assistant is running. Removing the integration hides the sidebar and disables its API; it preserves stored directories and photos for re-adding. Avoid committing personal exports to GitHub.
 
 When photos are referenced, the portable export is a `breakerboard-backup`
 bundle containing the directory plus exactly its referenced JPEG assets.
