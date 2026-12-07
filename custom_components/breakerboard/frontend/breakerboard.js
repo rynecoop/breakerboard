@@ -109,8 +109,8 @@ class BreakerBoard extends HTMLElement {
       <div id="message" role="status" class="notice" ${this.message ? "" : "hidden"}>${h(this.message)}</div>
       ${!this.doc ? `<section class="empty"><h2>${this.loading ? "Opening your directory…" : "Connect to your directory"}</h2>${button("Retry", "reload")}</section>` : `
       <section class="toolbar"><label class="panel-picker">Panel<select name="panel" aria-label="Panel">${this.doc.panels.map(x=>option(x.id,x.name,this.panelId)).join("")}</select></label>
-      <div class="actions">${p ? button("Print sheet", "print", 'class="primary"') : ""}<details class="more-actions"><summary>More options</summary><div>${this.editable ? button("+ New panel", "new-panel") : ""}${button("Export backup", "export")}${this.editable ? button("Import", "import") : ""}${button("Reload", "reload")}</div></details></div></section>
-      <nav aria-label="Directory views">${[ ["panel","Panel"],["rooms","Rooms & fixtures"],["search","Find a circuit"],["mapping","Map the house"] ].map(([key,title])=>button(title, `view-${key}`, `aria-pressed="${this.view === key}"`)).join("")}</nav>
+      <div class="actions">${p ? button("Print sheet", "print", 'class="primary"') : ""}<details class="more-actions"><summary>More options</summary><div>${this.editable ? button("+ New panel", "new-panel") : ""}${button("Back up directory", "export")}${this.editable ? button("Restore directory", "import") : ""}${button("Reload", "reload")}</div></details></div></section>
+      <nav aria-label="Directory views">${[ ["panel","Panel"],["rooms","Rooms"],["search","Find a breaker"],["mapping","Check labels"] ].map(([key,title])=>button(title, `view-${key}`, `aria-pressed="${this.view === key}"`)).join("")}</nav>
       <div class="searchbar"><input type="search" name="search" aria-label="Search circuits, rooms and fixtures" placeholder="Search lights, outlets, rooms…" value="${h(this.query)}"><span>Search ${["panel","mapping"].includes(this.view) ? "this panel" : "all panels"}</span></div>
       <div id="content">${this.content()}</div><footer>Free & open source · Your directory, under your control.<br>Recorded assignments only. Breaker positions do not indicate live power or switching.</footer>
       <input type="file" name="import" accept="application/json,.json" hidden>`}
@@ -121,8 +121,8 @@ class BreakerBoard extends HTMLElement {
     if(!this.selectedPanel) return `<section class="empty"><span class="empty-icon">▥</span><h2>Let’s set up your breaker box.</h2><p>Add your breaker box, then label what each breaker powers.</p>${this.editable ? button("Create your first panel", "new-panel", 'class="primary"') : "Ask a Home Assistant administrator to create a panel."}</section>`;
     if(this.view === "mapping") return this.mappingContent();
     if(this.view !== "panel") return this.directoryList();
-    const p = this.selectedPanel, mapped = p.circuits.length, verified = p.circuits.filter(c=>c.verified).length;
-    return `<div class="panel-title"><div><span class="eyebrow">${h(p.location || "ELECTRICAL DIRECTORY")}</span><h2>${h(p.name)}</h2><p>${p.main_amps ? `${p.main_amps}A main · ` : ""}${p.spaces} spaces · ${mapped} circuits · ${verified} verified</p></div>${this.editable ? `<div class="actions">${button("Quick label","quick-label",'class="primary"')}${button("Panel settings", "edit-panel")}</div>` : ""}</div>
+    const p = this.selectedPanel, mapped = new Set(p.circuits.flatMap(c=>Array.from({length:c.poles},(_,i)=>c.slot+i*2))).size, verified = p.circuits.filter(c=>c.verified).length;
+    return `<div class="panel-title"><div><span class="eyebrow">${h(p.location || "ELECTRICAL DIRECTORY")}</span><h2>${h(p.name)}</h2><p>${p.main_amps ? `${p.main_amps}A main · ` : ""}${mapped} of ${p.spaces} spaces labeled</p><progress aria-label="Spaces labeled" max="${p.spaces}" value="${mapped}"></progress></div>${this.editable ? `<div class="actions">${button("Quick label","quick-label",'class="primary"')}${button("Panel settings", "edit-panel")}</div>` : ""}</div>
     <div class="board"><div class="board-top"><span class="screw"></span><span>BREAKER DIRECTORY</span><span class="screw"></span></div>
     <div class="board-grid">${Array.from({length:p.spaces},(_,i)=>this.slot(i+1)).join("")}</div>
     <div class="board-bottom"><span class="screw"></span><span>Select a breaker to see what it powers</span><span class="screw"></span></div></div>
@@ -349,6 +349,7 @@ class BreakerBoard extends HTMLElement {
   drawCircuitForm() {
     const c = this.editor.value;
     const choices=roomNames(this.doc);
+    for(const area of Object.values(this._hass?.areas || {})) if(typeof area?.name==="string" && !choices.some(r=>r.toLowerCase()===area.name.toLowerCase())) choices.push(area.name);
     for(const f of c.fixtures) if(f.room.trim() && !choices.some(r=>r.toLowerCase()===f.room.trim().toLowerCase())) choices.push(f.room.trim());
     const b=this.batch;
     this.openDialog(`<form id="circuit-form"><div class="dialog-head"><div><span class="eyebrow">${h(this.selectedPanel.name)} · BREAKER ${h(label(c))}</span><h2 id="dialog-title">What does this breaker power?</h2></div>${button("Close","cancel")}</div>
@@ -409,6 +410,7 @@ class BreakerBoard extends HTMLElement {
         const candidate = clone(this.doc), i = candidate.panels.findIndex(x=>x.id===p.id);
         if(i<0) candidate.panels.push(p); else candidate.panels[i]=p;
         this.doc = validate(candidate); this.panelId = p.id; this.dirty = true; this.closeDialog();
+        if(i<0) this.quickLabelDialog();
       } else if(event.target.id === "circuit-form") {
         this.readCircuitForm();
         const candidate = clone(this.doc), p = candidate.panels.find(x=>x.id===this.panelId), c = this.editor.value;
