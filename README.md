@@ -1,14 +1,19 @@
 # BreakerBoard
 
-**Know what every breaker serves. Print it. Keep it local.**
+![BreakerBoard logo](docs/images/brand.svg)
+
+**Know what every breaker powers.**
 
 A free, open-source electrical panel directory for Home Assistant. Build a visual panel, tap a breaker to document its lights and outlets, find circuits by room, and print a sheet for the panel door. No subscription, separate account, cloud service, tracking, monitoring hardware, or runtime JavaScript dependencies.
 
-**Status: 0.3.0 alpha.** The first implementation includes automated data, browser and integration checks. It still needs installation testing through HACS on real household Home Assistant systems. See [the lab checklist](docs/LAB.md) for exact validation and release gates. This project is independent of the commercial Breaker Box app and does not use its code, artwork or branding.
+**Status: 0.4.0 release candidate — validation in progress.** The first implementation includes automated data, browser and integration checks. It still needs installation testing through HACS on real household Home Assistant systems. See [the lab checklist](docs/LAB.md) for exact validation and release gates. This project is independent of the commercial Breaker Box app and does not use its code, artwork or branding.
 
 ![BreakerBoard visual panel](docs/images/panel.png)
 
 ## Included
+
+- Quick labeling of empty standard breaker spaces, guided first-panel setup and automatic saving with revision checks.
+- Optional energy directory and undo of the previous saved change during the current session.
 
 - Visual US-style panels with odd spaces on the left and even spaces on the right.
 - Multiple named panels, locations, main ratings and custom even space counts (2–120).
@@ -59,7 +64,7 @@ The install ZIP uses that same `custom_components/breakerboard/` layout; extract
 Register this JavaScript module under dashboard resources:
 
 ```text
-/breakerboard_static/breakerboard.js?v=0.3.0
+/breakerboard_static/breakerboard.js?v=0.4.0
 ```
 
 Then add a manual card:
