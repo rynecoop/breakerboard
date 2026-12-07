@@ -1,0 +1,82 @@
+name: Auto release
+# After Checks pass on main, publish a new patch release if the integration
+# itself (custom_components/) changed since the last release. Doc, test and CI
+# changes do not release. Add [skip release] to a commit message to hold one
+# back. Run manually from the Actions tab to choose a minor or major bump.
+on:
+  workflow_run:
+    workflows: [Checks]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump"
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+permissions:
+  contents: write
+concurrency:
+  group: auto-release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Decide whether to release
+        id: decide
+        env:
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          release=true
+          if [ "$EVENT" = "workflow_run" ] && [ "$(git rev-parse HEAD)" != "$TESTED_SHA" ]; then
+            echo "main has moved past the tested commit; the newer commit's run will decide."
+            release=false
+          fi
+          last=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          range="${last:+$last..}HEAD"
+          if [ "$release" = true ] && [ "$EVENT" != "workflow_dispatch" ]; then
+            if [ -z "$(git diff --name-only $range -- custom_components)" ]; then
+              echo "No integration changes since ${last:-the first commit}."
+              release=false
+            elif git log --format=%B $range | grep -qi '\[skip release\]'; then
+              echo "A commit asked to skip this release."
+              release=false
+            fi
+          fi
+          git log --no-merges --format='- %s' $range -- . ':!CHANGELOG.md' | grep -v '^- Release v' > notes.md || true
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+      - name: Bump version, commit and tag
+        if: steps.decide.outputs.release == 'true'
+        id: bump
+        env:
+          BUMP: ${{ inputs.bump || 'patch' }}
+        run: |
+          version=$(python scripts/bump_version.py "$BUMP" --notes notes.md)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Release v$version"
+          git tag "v$version"
+          git push origin HEAD:main "v$version"
+      - name: Publish GitHub release with install ZIP
+        if: steps.decide.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.bump.outputs.version }}
+        run: |
+          python scripts/package_release.py
+          gh release create "v$VERSION" dist/*.zip --title "v$VERSION" --notes-file notes.md --verify-tag
