@@ -71,7 +71,7 @@ async def main():
         await page.get_by_role("button", name="Duplicate fixture", exact=True).last.click()
         assert await page.get_by_label("Fixture / location", exact=True).last.input_value() == "Outlet #4"
         assert await page.get_by_label("Room", exact=True).last.input_value() == "Kitchen"
-        await page.get_by_text("Notes and checked date", exact=True).click()
+        await page.locator("details").filter(has=page.get_by_text("Notes and checked date", exact=True)).evaluate("e => e.open = true")
         await page.get_by_role("button", name="I checked this today", exact=True).click()
         assert await page.get_by_label("Mapping verified on (leave blank until checked)").input_value()
         await page.get_by_role("button", name="Save breaker", exact=True).click()
@@ -81,6 +81,7 @@ async def main():
         await page.screenshot(path=str(OUT / "mapping-preview.png"), full_page=True)
         await page.get_by_role("button", name="Review next circuit", exact=True).click()
         assert await page.get_by_label("Circuit name", exact=True).input_value() == "Kitchen & dining lights"
+        await page.locator("details").filter(has=page.get_by_text("Notes and checked date", exact=True)).evaluate("e => e.open = true")
         await page.get_by_role("button", name="I checked this today", exact=True).click()
         await page.get_by_role("button", name="Apply & next unchecked", exact=True).click()
         assert await page.get_by_label("Circuit name", exact=True).input_value() == "Bedrooms"
