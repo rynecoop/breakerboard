@@ -1,8 +1,8 @@
 import {escapeHTML as h, uid, label, rooms, matches, validate, kinds, printHTML,
-  roomNames, numberedFixtures, copyFixture, needsVerification, localDate, printPresets, printOptions} from "./core.js?v=0.3.0";
-import {photoIds,makeBackup,parseBackup,preparePhoto,monitorCompatible,monitorReading,MAX_BACKUP_BYTES} from "./media.js?v=0.3.0";
+  roomNames, numberedFixtures, copyFixture, needsVerification, localDate, printPresets, printOptions} from "./core.js?v=0.4.0";
+import {photoIds,makeBackup,parseBackup,preparePhoto,monitorCompatible,monitorReading,MAX_BACKUP_BYTES} from "./media.js?v=0.4.0";
 
-const styleURL = new URL("./style.css?v=0.3.0", import.meta.url).href;
+const styleURL = new URL("./style.css?v=0.4.0", import.meta.url).href;
 const clone = value => structuredClone(value);
 const button = (text, action, attrs="") => `<button type="button" data-action="${action}" ${attrs}>${text}</button>`;
 const field = (name, title, value="", type="text", attrs="") => `<label>${title}<input name="${name}" type="${type}" value="${h(value)}" ${attrs}></label>`;
@@ -87,7 +87,7 @@ class BreakerBoard extends HTMLElement {
         try { this.inventory=await this._hass.callWS({type:"breakerboard/inventory"}); this.inventoryError=""; }
         catch { this.inventoryError="Device suggestions could not be loaded. You can still enter an entity ID."; }
       }
-      this.dirty = false; this.message = "";
+      this.dirty = false; this.message = ""; this.undoSnapshot=null; this.savedSnapshot=clone(this.doc);
       if(!this.doc.panels.some(p => p.id === this.panelId)) this.panelId = this.doc.panels[0]?.id;
       await this.subscribe();
     } catch(err) { this.message = `Could not load BreakerBoard: ${err.message || err}`; }
@@ -104,13 +104,13 @@ class BreakerBoard extends HTMLElement {
     if(this.editor) { this.showMessage(); return; }
     const p = this.selectedPanel;
     this.shadowRoot.innerHTML = `<link rel="stylesheet" href="${styleURL}">
-      <main class="app">${this._hass?.panels && this.tagName === "BREAKERBOARD-PANEL" ? button("☰ Home Assistant", "ha-menu", 'aria-label="Open Home Assistant sidebar" class="ha-menu"') : ""}<header><div class="brand"><span class="brand-icon" aria-hidden="true">▥</span><div><span class="eyebrow">YOUR ELECTRICAL DIRECTORY</span><h1>BreakerBoard<span class="version">ALPHA</span></h1></div></div>
+      <main class="app">${this._hass?.panels && this.tagName === "BREAKERBOARD-PANEL" ? button("☰ Home Assistant", "ha-menu", 'aria-label="Open Home Assistant sidebar" class="ha-menu"') : ""}<header><div class="brand"><span class="brand-icon" aria-hidden="true">▥</span><div><span class="eyebrow">YOUR ELECTRICAL DIRECTORY</span><h1>BreakerBoard</h1></div></div>
       <div class="save-status">${this.dirty ? "Unsaved changes" : "Saved locally"}${this.editable && this.dirty ? button(this.busy ? "Saving…" : "Save changes", "save", `class="primary" ${this.busy ? "disabled" : ""}`) : ""}</div></header>
       <div id="message" role="status" class="notice" ${this.message ? "" : "hidden"}>${h(this.message)}</div>
       ${!this.doc ? `<section class="empty"><h2>${this.loading ? "Opening your directory…" : "Connect to your directory"}</h2>${button("Retry", "reload")}</section>` : `
       <section class="toolbar"><label class="panel-picker">Panel<select name="panel" aria-label="Panel">${this.doc.panels.map(x=>option(x.id,x.name,this.panelId)).join("")}</select></label>
-      <div class="actions">${p ? button("Print sheet", "print", 'class="primary"') : ""}<details class="more-actions"><summary>More options</summary><div>${this.editable ? button("+ New panel", "new-panel") : ""}${button("Back up directory", "export")}${this.editable ? button("Restore directory", "import") : ""}${button("Reload", "reload")}</div></details></div></section>
-      <nav aria-label="Directory views">${[ ["panel","Panel"],["rooms","Rooms"],["search","Find a breaker"],["mapping","Check labels"] ].map(([key,title])=>button(title, `view-${key}`, `aria-pressed="${this.view === key}"`)).join("")}</nav>
+      <div class="actions">${p ? button("Print sheet", "print", 'class="primary"') : ""}<details class="more-actions"><summary>More options</summary><div>${this.editable ? button("+ New panel", "new-panel") : ""}${button("Back up directory", "export")}${this.editable ? button("Restore directory", "import") : ""}${this.editable && !this.dirty && this.undoSnapshot ? button("Undo last saved change","undo") : ""}${button("Reload", "reload")}</div></details></div></section>
+      <nav aria-label="Directory views">${[ ["panel","Panel"],["rooms","Rooms"],["search","Find a breaker"],["mapping","Check labels"],["energy","Energy"] ].map(([key,title])=>button(title, `view-${key}`, `aria-pressed="${this.view === key}"`)).join("")}</nav>
       <div class="searchbar"><input type="search" name="search" aria-label="Search circuits, rooms and fixtures" placeholder="Search lights, outlets, rooms…" value="${h(this.query)}"><span>Search ${["panel","mapping"].includes(this.view) ? "this panel" : "all panels"}</span></div>
       <div id="content">${this.content()}</div><footer>Free & open source · Your directory, under your control.<br>Recorded assignments only. Breaker positions do not indicate live power or switching.</footer>
       <input type="file" name="import" accept="application/json,.json" hidden>`}
@@ -120,6 +120,10 @@ class BreakerBoard extends HTMLElement {
   content() {
     if(!this.selectedPanel) return `<section class="empty"><span class="empty-icon">▥</span><h2>Let’s set up your breaker box.</h2><p>Add your breaker box, then label what each breaker powers.</p>${this.editable ? button("Create your first panel", "new-panel", 'class="primary"') : "Ask a Home Assistant administrator to create a panel."}</section>`;
     if(this.view === "mapping") return this.mappingContent();
+    if(this.view === "energy") {
+      const entries=this.doc.panels.flatMap(p=>p.circuits.filter(c=>c.power_entity_id || c.energy_entity_id).map(c=>({p,c})));
+      return `<h2 class="list-heading">Energy monitoring</h2><p class="hint">Optional readings from linked whole-breaker sensors. Readings are not added together.</p><div class="results">${entries.map(({p,c})=>this.resultCard(p,c)).join("") || "<p>No energy sensors linked. Open a breaker and choose Energy monitoring to connect one.</p>"}</div>`;
+    }
     if(this.view !== "panel") return this.directoryList();
     const p = this.selectedPanel, mapped = new Set(p.circuits.flatMap(c=>Array.from({length:c.poles},(_,i)=>c.slot+i*2))).size, verified = p.circuits.filter(c=>c.verified).length;
     return `<div class="panel-title"><div><span class="eyebrow">${h(p.location || "ELECTRICAL DIRECTORY")}</span><h2>${h(p.name)}</h2><p>${p.main_amps ? `${p.main_amps}A main · ` : ""}${mapped} of ${p.spaces} spaces labeled</p><progress aria-label="Spaces labeled" max="${p.spaces}" value="${mapped}"></progress></div>${this.editable ? `<div class="actions">${button("Quick label","quick-label",'class="primary"')}${button("Panel settings", "edit-panel")}</div>` : ""}</div>
@@ -268,6 +272,13 @@ class BreakerBoard extends HTMLElement {
       else if(action === "empty-slot" && this.editable) this.circuitDialog({id:uid(),slot:Number(target.dataset.slot),poles:1,tandem:target.dataset.half || "",amps:15,name:"",notes:"",verified:"",fixtures:[]});
       else if(action === "cancel") this.closeDialog();
       else if(action === "save") await this.save();
+      else if(action === "undo" && this.editable && !this.dirty && this.undoSnapshot) {
+        const previous=clone(this.undoSnapshot);
+        previous.revision=this.doc.revision;
+        this.doc=validate(previous); this.dirty=true;
+        if(!this.selectedPanel) this.panelId=this.doc.panels[0]?.id;
+        await this.save();
+      }
       else if(action === "reload") {
         if(!this.dirty || confirm("Discard unsaved changes and reload the saved directory?")) await this.load();
       }
@@ -452,7 +463,7 @@ class BreakerBoard extends HTMLElement {
         if(result.photo_id!==id) throw new Error("Restored photo ID does not match its backup.");
       }
       const result=await this._hass.callWS({type:"breakerboard/save",document:candidate});
-      this.doc=validate(result.document); this.canEdit=result.can_edit; this.dirty=false; this.pendingPhotos={}; this.message="Directory saved.";
+      this.doc=validate(result.document); this.undoSnapshot=this.savedSnapshot || null; this.savedSnapshot=clone(this.doc); this.canEdit=result.can_edit; this.dirty=false; this.pendingPhotos={}; this.message="Directory saved.";
     } catch(err) { this.message=err.message || String(err); }
     finally { this.busy=false; this.render(); }
   }
