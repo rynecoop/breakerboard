@@ -1,11 +1,13 @@
 name: Release
 on:
+  push:
+    tags: ["v*"]
   release:
     types: [published]
 permissions:
   contents: write
 jobs:
-  attach-zip:
+  release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -13,11 +15,25 @@ jobs:
         with:
           python-version: "3.13"
       - name: Check tag matches manifest version
+        id: version
         run: |
           version=$(python -c "import json;print(json.load(open('custom_components/breakerboard/manifest.json'))['version'])")
           tag="${GITHUB_REF_NAME#v}"
           if [ "$version" != "$tag" ]; then echo "Tag $GITHUB_REF_NAME does not match manifest version $version"; exit 1; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - run: python scripts/package_release.py
-      - run: gh release upload "$GITHUB_REF_NAME" dist/*.zip --clobber
+      - name: Create or update the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            python - <<'PY' > notes.md
+          import os, re
+          text = open("CHANGELOG.md").read()
+          m = re.search(r"^## " + re.escape(os.environ["VERSION"]) + r"\b.*?$(.*?)(?=^## |\Z)", text, re.M | re.S)
+          print(m.group(1).strip() if m else "See CHANGELOG.md.")
+          PY
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+          fi
+          gh release upload "$GITHUB_REF_NAME" dist/*.zip --clobber

@@ -1,8 +1,8 @@
 import {escapeHTML as h, uid, label, rooms, matches, validate, kinds, printHTML,
-  roomNames, numberedFixtures, copyFixture, needsVerification, localDate, printPresets, printOptions} from "./core.js?v=0.4.0";
-import {photoIds,makeBackup,parseBackup,preparePhoto,monitorCompatible,monitorReading,MAX_BACKUP_BYTES} from "./media.js?v=0.4.0";
+  roomNames, numberedFixtures, copyFixture, needsVerification, localDate, printPresets, printOptions} from "./core.js?v=0.4.1";
+import {photoIds,makeBackup,parseBackup,preparePhoto,monitorCompatible,monitorReading,MAX_BACKUP_BYTES} from "./media.js?v=0.4.1";
 
-const styleURL = new URL("./style.css?v=0.4.0", import.meta.url).href;
+const styleURL = new URL("./style.css?v=0.4.1", import.meta.url).href;
 const clone = value => structuredClone(value);
 const button = (text, action, attrs="") => `<button type="button" data-action="${action}" ${attrs}>${text}</button>`;
 const field = (name, title, value="", type="text", attrs="") => `<label>${title}<input name="${name}" type="${type}" value="${h(value)}" ${attrs}></label>`;
