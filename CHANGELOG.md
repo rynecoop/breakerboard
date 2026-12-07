@@ -4,8 +4,8 @@
 
 - First release that includes the integration's brand icons, so Home Assistant
   and HACS show the BreakerBoard logo.
-- Releases are now built automatically from version tags, with the install ZIP
-  attached.
+- Publishing a GitHub release now builds and attaches the install ZIP
+  automatically.
 
 ## 0.4.0 — quicker setup, automatic saving and undo
 
