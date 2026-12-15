@@ -1,6 +1,9 @@
 {
   "domain": "breakerboard",
   "name": "BreakerBoard",
+  "categories": [
+    "energy"
+  ],
   "codeowners": [
     "@rynecoop"
   ],
