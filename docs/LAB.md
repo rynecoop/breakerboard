@@ -16,8 +16,9 @@
   inventory, photo authorization and photo restore.
 - [x] Home Assistant 2025.4.4 and 2026.12.0 runtimes: integration setup/config flow, API permissions,
   real Store persistence, resource serving and unload/reload.
-- [ ] HACS validation against the public repository.
-- [x] hassfest validation in GitHub Actions (0.3.0 commit `33f9bb5`, run #5).
+- [x] HACS validation against the public repository (0.4.1 commit `af68c8a`,
+  [run](https://github.com/rynecoop/breakerboard/actions/runs/47730121022), all 10 checks).
+- [x] hassfest validation in GitHub Actions (every push; first recorded on 0.3.0 commit `33f9bb5`, run #5).
 
 Checkboxes describe checks actually completed; update them with recorded evidence.
 
@@ -26,11 +27,11 @@ WebSocket, configuration entries and disk storage. In the restricted test
 environment, OS adapter enumeration and DNS resolution are replaced with local
 test equivalents. This does not substitute for HACS installation on real hardware.
 
-Initial GitHub Actions result: unit checks, Python compilation, install ZIP
-packaging and hassfest passed. HACS validation stopped because the repository
-was private. Make it public and rerun before claiming HACS validation passes.
-
-GitHub Actions [run #5](https://github.com/rynecoop/breakerboard/actions/runs/47340281535) for commit `33f9bb5` passed unit, browser, both runtime matrix jobs and hassfest. The HACS job failed because the repository was private. Household HACS installation and upgrade remain unverified.
+History: HACS validation first failed while the repository was private, then
+for missing repository topics, description and brand assets. With those fixed,
+the HACS action passed on 0.4.1, and BreakerBoard was accepted into the HACS
+default catalog on 14 December 2026 ([hacs/default#15838](https://github.com/hacs/default/pull/15838)).
+Household HACS installation and upgrade are tracked in the checklist below.
 
 The first expanded runtime CI run exposed missing dynamically installed Home
 Assistant dependencies in the shared Python installation. The workflow now
@@ -49,7 +50,7 @@ enumeration and multicast DNS. It changes test plumbing, not the integration.
 ## Household lab installation
 
 1. Take a full backup of Home Assistant.
-2. Install the alpha from the HACS custom repository or manual integration ZIP.
+2. Install from HACS (search for BreakerBoard) or from the manual integration ZIP.
 3. Add the integration from Settings. Confirm the sidebar appears once.
 4. Create a temporary generic panel. Add a full-space, paired and tandem breaker.
 5. Add fixtures, including two rooms on one circuit and one room on two circuits.
@@ -73,18 +74,14 @@ enumeration and multicast DNS. It changes test plumbing, not the integration.
 The old YAML directory can stay installed while this lab runs. Importing the
 converted directory does not edit old helper entities or dashboards.
 
-## Before wider promotion
+## Publication
 
-- Make the repo public. HACS does not support private repositories.
-- Set repository description and topics: `home-assistant`, `hacs`, `electrical-panel`,
-  `circuit-mapping`, `breaker-directory`.
-- Confirm HACS installs the custom repository on an actual Home Assistant system.
-- Add project screenshots using only generic sample data.
-- Verify current Home Assistant support; do not claim versions that have not run.
-- Publish a tagged alpha GitHub Release with the integration ZIP and clear limitations.
-- Test the release update path through HACS.
-- [x] Supply brand assets (`custom_components/breakerboard/brand/`), clear outstanding validator issues and follow
-  HACS's separate submission process for default-catalog inclusion.
+- [x] Public repository with description and topics.
+- [x] Brand assets in `custom_components/breakerboard/brand/`.
+- [x] Tagged GitHub release with the integration ZIP (automatic; see README → Releasing).
+- [x] Accepted into the HACS default catalog ([hacs/default#15838](https://github.com/hacs/default/pull/15838)).
+- [ ] Confirm a HACS install on an actual Home Assistant system.
+- [ ] Test the release update path through HACS.
 
 ## Reference documentation
 
