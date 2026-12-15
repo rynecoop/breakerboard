@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.2
+
+- Add an integration category and document the Marketplace (#8)
+- Update docs now that BreakerBoard is in the HACS default catalog (#7)
+- Remove opt-in release workflow in favour of automatic releases (#6)
+- Add explicit validated release automation with install ZIP
+- Fix auto-release skip marker and first-release detection (#5)
+- Release automatically when integration changes pass CI on main (#4)
+- Run the release workflow once per release (#3)
+
 ## 0.4.1 — HACS packaging
 
 - First release that includes the integration's brand icons, so Home Assistant
