@@ -6,7 +6,7 @@
 
 A free, open-source electrical panel directory for Home Assistant. Build a visual panel, tap a breaker to document its lights and outlets, find circuits by room, and print a sheet for the panel door. No subscription, separate account, cloud service, tracking, monitoring hardware, or runtime JavaScript dependencies.
 
-**Status: early release, available in the HACS default catalog.** Automated data, browser, Home Assistant runtime, hassfest and HACS checks run on every change. Real-world reports from household installations are welcome; please [open an issue](https://github.com/rynecoop/breakerboard/issues) if something does not work. See [the lab checklist](docs/LAB.md) for the validation record. This project is independent of the commercial Breaker Box app and does not use its code, artwork or branding.
+**Status: early release, available in the Home Assistant Marketplace (HACS catalog).** Automated data, browser, Home Assistant runtime, hassfest and HACS checks run on every change. Real-world reports from household installations are welcome; please [open an issue](https://github.com/rynecoop/breakerboard/issues) if something does not work. See [the lab checklist](docs/LAB.md) for the validation record. This project is independent of the commercial Breaker Box app and does not use its code, artwork or branding.
 
 ![BreakerBoard visual panel](docs/images/panel.png)
 
@@ -38,18 +38,23 @@ BreakerBoard records assignments and can display readings supplied by existing H
 
 ## Install
 
-### HACS (recommended)
+### Marketplace (recommended)
 
-BreakerBoard is in the HACS default catalog.
+BreakerBoard is in the community catalog used by the Home Assistant Marketplace
+(Home Assistant 2026.11 and later) and by HACS on older versions.
 
-[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=rynecoop&repository=breakerboard&category=integration)
-
-1. In Home Assistant, open **HACS** and search for **BreakerBoard**. Or use the button above.
-2. Open it, choose **Download**, then restart Home Assistant.
-3. Go to **Settings → Devices & services → Add integration → BreakerBoard**.
+1. In Home Assistant, go to **Settings → Marketplace** and search for **BreakerBoard**.
+   If you have not used the Marketplace before, accept its community-content notice first.
+2. Open it and choose **Install**. Integrations open their setup straight away; if
+   Home Assistant asks for a restart, restart first.
+3. If setup did not start, go to **Settings → Devices & services → Add integration → BreakerBoard**.
 4. Open **BreakerBoard** in the sidebar. Create a panel and add its circuits.
 
-HACS offers new versions as updates when they are released.
+On Home Assistant before 2026.11, open **HACS** instead, search for **BreakerBoard**,
+choose **Download** and restart, then continue at step 3.
+[Open in HACS / Marketplace](https://my.home-assistant.io/redirect/hacs_repository/?owner=rynecoop&repository=breakerboard&category=integration).
+
+New versions arrive as updates in the Marketplace (or HACS).
 
 The integration supplies its own sidebar page. It does not overwrite existing dashboards or require a separate frontend download.
 
@@ -196,7 +201,7 @@ python3 tests/browser_smoke.py
 Releases are automatic. When a change to `custom_components/` reaches `main` and
 the Checks workflow passes, **Auto release** bumps the patch version in every
 file, adds a CHANGELOG entry from the commit messages, tags `vX.Y.Z` and
-publishes a GitHub release with the install ZIP. HACS then offers the update.
+publishes a GitHub release with the install ZIP. The Marketplace (or HACS) then offers the update.
 Changes only to docs, tests or CI do not release. Put `[skip release]` in a
 commit message to hold that change back; it ships with the next release. For a minor or major version, open
 **Actions → Auto release → Run workflow** and choose the bump.
