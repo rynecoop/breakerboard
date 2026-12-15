@@ -6,7 +6,7 @@
 
 A free, open-source electrical panel directory for Home Assistant. Build a visual panel, tap a breaker to document its lights and outlets, find circuits by room, and print a sheet for the panel door. No subscription, separate account, cloud service, tracking, monitoring hardware, or runtime JavaScript dependencies.
 
-**Status: 0.4.1 — early release, validation in progress.** The first implementation includes automated data, browser and integration checks. It still needs installation testing through HACS on real household Home Assistant systems. See [the lab checklist](docs/LAB.md) for exact validation and release gates. This project is independent of the commercial Breaker Box app and does not use its code, artwork or branding.
+**Status: early release, available in the HACS default catalog.** Automated data, browser, Home Assistant runtime, hassfest and HACS checks run on every change. Real-world reports from household installations are welcome; please [open an issue](https://github.com/rynecoop/breakerboard/issues) if something does not work. See [the lab checklist](docs/LAB.md) for the validation record. This project is independent of the commercial Breaker Box app and does not use its code, artwork or branding.
 
 ![BreakerBoard visual panel](docs/images/panel.png)
 
@@ -38,25 +38,26 @@ BreakerBoard records assignments and can display readings supplied by existing H
 
 ## Install
 
-### HACS custom repository
+### HACS (recommended)
+
+BreakerBoard is in the HACS default catalog.
 
 [![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=rynecoop&repository=breakerboard&category=integration)
 
-Until BreakerBoard is listed in the HACS default catalog, add it as a custom repository:
+1. In Home Assistant, open **HACS** and search for **BreakerBoard**. Or use the button above.
+2. Open it, choose **Download**, then restart Home Assistant.
+3. Go to **Settings → Devices & services → Add integration → BreakerBoard**.
+4. Open **BreakerBoard** in the sidebar. Create a panel and add its circuits.
 
-1. In HACS, open the **⋮** menu → **Custom repositories**.
-2. Add `https://github.com/rynecoop/breakerboard`, type **Integration**.
-3. Search HACS for and download **BreakerBoard**, then restart Home Assistant.
-4. Go to **Settings → Devices & services → Add integration → BreakerBoard**.
-5. Open **BreakerBoard** in the sidebar. Create a panel and add its circuits.
+HACS offers new versions as updates when they are released.
 
 The integration supplies its own sidebar page. It does not overwrite existing dashboards or require a separate frontend download.
 
-### Manual lab installation
+### Manual installation
 
 1. Take a full Home Assistant backup.
 2. Copy `custom_components/breakerboard` into `/config/custom_components/breakerboard`.
-3. Restart Home Assistant and follow steps 4–5 above.
+3. Restart Home Assistant and follow steps 3–4 above.
 
 The install ZIP uses that same `custom_components/breakerboard/` layout; extract into `/config`, not into the integration directory itself.
 
