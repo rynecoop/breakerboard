@@ -112,7 +112,10 @@ Every save is checked against the directory's current revision. If saving fails,
 | Breaker | Energy sensor | The existing whole-circuit energy counter, displayed as reported. |
 
 Open a circuit, expand a fixture's **Home Assistant link**, and select a device,
-an entity, or both. A known entity can fill in its owning device. Device-only
+an entity, or both. Choosing a device immediately lists its entities. Browse or
+search by friendly name or entity ID, then tap a result to link it. The list works
+inside the Home Assistant mobile app without relying on keyboard suggestions. A
+known entity can fill in its owning device. Device-only
 assignments are supported. Entity and device IDs are retained if the underlying
 item is later unavailable; no reading is fabricated. Search also matches linked
 entity IDs and available device/entity names. **Duplicate fixture** intentionally
@@ -138,7 +141,8 @@ entire circuit. Link a smart plug's appliance reading to its fixture instead.
 BreakerBoard never adds those readings together or rewrites Energy dashboard
 preferences. The energy reading is the sensor's counter, not an inferred daily
 total. Native sensor details provide history according to the instance's recorder
-configuration. Sensor suggestions use device class/units; missing or unavailable
+configuration. Browse or search for compatible power and energy sensors by name
+or entity ID. Sensor suggestions use device class/units; missing or unavailable
 sensors display **Not available**, and mismatched readings display **Check sensor
 units**. No monitoring hardware is needed to use the directory, device mapping
 or photos.
