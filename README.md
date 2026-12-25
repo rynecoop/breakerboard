@@ -71,7 +71,7 @@ The install ZIP uses that same `custom_components/breakerboard/` layout; extract
 Register this JavaScript module under dashboard resources:
 
 ```text
-/breakerboard_static/breakerboard.js?v=0.4.2
+/breakerboard_static/breakerboard.js?v=0.4.3
 ```
 
 Then add a manual card:

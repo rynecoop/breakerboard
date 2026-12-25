@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.3
+
+- Find Home Assistant entities by name and tap to link them
+
 ## 0.4.2
 
 - Add an integration category and document the Marketplace (#8)
