@@ -19,7 +19,7 @@ async def main():
     base = os.environ.get("BREAKERBOARD_URL", f"http://127.0.0.1:{server.server_port}/demo/")
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(headless=True, executable_path=os.environ.get("CHROMIUM_PATH"))
-        context = await browser.new_context(viewport={"width": 1440, "height": 1100})
+        context = await browser.new_context(viewport={"width": 1440, "height": 1100}, has_touch=True)
         page = await context.new_page()
         errors = []
         page.on("pageerror", lambda err: errors.append(str(err)))
@@ -181,12 +181,47 @@ async def main():
         assert "4567.8 kWh" in await breaker.inner_text()
         await breaker.click()
         assert await page.get_by_label("Home Assistant device", exact=True).first.input_value() == "sample-plug"
-        await page.get_by_label("Home Assistant entity", exact=True).first.fill("sensor.counter_plug_power")
-        await page.get_by_label("Home Assistant entity", exact=True).first.press("Tab")
+        # On a phone, selecting a device opens its own tappable entity list
+        # immediately, without needing the native browser datalist or keyboard.
+        device = page.get_by_label("Home Assistant device", exact=True).first
+        entity = page.get_by_label("Home Assistant entity", exact=True).first
+        choices = page.get_by_role("group", name="Home Assistant entity matches", exact=True).first
+        assert await entity.get_attribute("list") is None
+        await device.select_option("")
+        await device.select_option("sample-plug")
+        assert await choices.is_visible()
+        assert await choices.locator("button").count() == 2
+        assert await choices.get_by_text("sensor.kitchen_circuit_power", exact=True).count() == 0
+        await entity.fill("CoUnTeR power")
+        assert await choices.locator("button").count() == 1
+        await choices.get_by_role("button").tap()
+        assert await entity.input_value() == "sensor.counter_plug_power"
+        assert not await choices.is_visible()
+        # With no device selected, an entity selection can still fill in its owner.
+        await device.select_option("")
+        await entity.fill("counter smart")
+        await choices.get_by_role("button").tap()
+        assert await device.input_value() == "sample-plug"
+        assert await entity.input_value() == "switch.counter_plug"
+        await entity.fill("sensor.counter_plug_power")
+        await choices.get_by_role("button").tap()
+        assert await entity.input_value() == "sensor.counter_plug_power"
         await page.get_by_label("Whole-circuit power sensor", exact=True).fill("sensor.kitchen_circuit_energy")
         await page.get_by_role("button", name="Save breaker", exact=True).click()
         await page.locator(".form-error").filter(has_text="Choose a power sensor").wait_for()
-        await page.get_by_label("Whole-circuit power sensor", exact=True).fill("sensor.kitchen_circuit_power")
+        power = page.get_by_label("Whole-circuit power sensor", exact=True)
+        energy = page.get_by_label("Whole-circuit energy sensor", exact=True)
+        assert await power.get_attribute("list") is None
+        await power.fill("Kitchen circuit")
+        power_choices = page.get_by_role("group", name="Whole-circuit power sensor matches", exact=True)
+        assert await power_choices.locator("button").count() == 1
+        await power_choices.get_by_role("button").tap()
+        assert await power.input_value() == "sensor.kitchen_circuit_power"
+        await energy.fill("Kitchen circuit")
+        energy_choices = page.get_by_role("group", name="Whole-circuit energy sensor matches", exact=True)
+        assert await energy_choices.locator("button").count() == 1
+        await energy_choices.get_by_role("button").tap()
+        assert await energy.input_value() == "sensor.kitchen_circuit_energy"
         photo_path = OUT / "generic-fixture.jpg"
         Image.new("RGB", (100, 80), "gray").save(photo_path)
         await page.locator('[data-photo-input="0"]').set_input_files(photo_path)

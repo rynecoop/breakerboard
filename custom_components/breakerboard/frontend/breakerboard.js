@@ -23,6 +23,7 @@ class BreakerBoard extends HTMLElement {
         this.shadowRoot.querySelector("#content").innerHTML = this.content();
         this.hydrate();
       }
+      if(e.target.matches("[data-entity-input]")) this.showEntityResults(e.target,e.target.value);
       if(e.target.closest("#circuit-form") && /^(name|slot|amps|poles|tandem|room-\d+|fixture-\d+|kind-\d+|entity-\d+)$/.test(e.target.name)) this.invalidateVerification();
       if(e.target.closest("#print-form") && ["width","font"].includes(e.target.name)) this.shadowRoot.querySelector('[name="preset"]').value="custom";
     });
@@ -217,26 +218,56 @@ class BreakerBoard extends HTMLElement {
     const index=element.name.split("-").at(-1), form=this.shadowRoot.querySelector("#circuit-form");
     const device=form.elements.namedItem(`device-${index}`), entity=form.elements.namedItem(`entity-${index}`);
     const linked=this.inventory.entities.find(e=>e.entity_id===entity.value.trim());
-    if(element===device && device.value && linked?.device_id && linked.device_id!==device.value) entity.value="";
+    if(element===device) {
+      if(device.value && entity.value && linked?.device_id!==device.value) entity.value="";
+      this.showEntityResults(entity,"");
+    }
     if(element===entity && linked?.device_id && !device.value) device.value=linked.device_id;
-    this.shadowRoot.querySelector(`#entities-${index}`).innerHTML=this.entityOptions(device.value);
     this.invalidateVerification();
   }
-  entityOptions(deviceId="") {
+  entityChoices(deviceId="") {
     const choices=new Map(this.inventory.entities.filter(e=>!deviceId || e.device_id===deviceId).map(e=>[e.entity_id,e.name]));
-    if(!deviceId) for(const [id,state] of Object.entries(this._hass?.states || {})) if(!choices.has(id)) choices.set(id,state.attributes?.friendly_name || id);
-    return [...choices].map(([id,name])=>`<option value="${h(id)}" label="${h(name)}"></option>`).join("");
+    for(const [id,state] of Object.entries(this._hass?.states || {})) {
+      if(!deviceId || choices.has(id)) choices.set(id,state.attributes?.friendly_name || choices.get(id) || id);
+    }
+    return [...choices].map(([id,name])=>({id,name:name || id})).sort((a,b)=>a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  }
+  monitorChoices(kind) {
+    return Object.entries(this._hass?.states || {}).filter(([id,state])=>monitorCompatible(id,state,kind))
+      .map(([id,state])=>({id,name:state.attributes?.friendly_name || id})).sort((a,b)=>a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  }
+  entityResults(choices,query="",selected="") {
+    const normalize=value=>value.toLowerCase().replace(/[._-]+/g," ");
+    const terms=normalize(query.trim()).split(/\s+/).filter(Boolean);
+    const matches=choices.filter(({id,name})=>terms.every(term=>normalize(name+" "+id).includes(term)));
+    return matches.slice(0,60).map(({id,name})=>`<button type="button" class="entity-choice" data-action="pick-entity" data-entity-id="${h(id)}" aria-pressed="${id===selected}"><strong>${h(name)}</strong><small>${h(id)}</small></button>`).join("")+
+      (matches.length>60 ? '<p class="hint entity-result-note">Showing 60 matches. Type to narrow the list.</p>' : !matches.length ? '<p class="hint entity-result-note">No matching entities. Try another name or enter the entity ID manually.</p>' : "");
+  }
+  entityPicker(name,title,value,placeholder,choices=null) {
+    return `<div class="entity-picker">${field(name,title,value,"text",`data-entity-input maxlength="255" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="${h(placeholder)}"`)}
+      ${button(choices ? "Hide entities" : "Browse entities","browse-entities",`class="entity-browse" aria-expanded="${!!choices}"`)}
+      <div class="entity-results" role="group" aria-label="${h(title)} matches" ${choices ? "" : "hidden"}>${choices ? this.entityResults(choices,"",value) : ""}</div></div>`;
+  }
+  showEntityResults(input,query="") {
+    const picker=input.closest(".entity-picker"), results=picker.querySelector(".entity-results"), browse=picker.querySelector(".entity-browse");
+    const choices=input.name.startsWith("entity-") ? this.entityChoices(input.form.elements.namedItem(input.name.replace("entity-","device-")).value) : this.monitorChoices(input.name.split("_")[0]);
+    results.innerHTML=this.entityResults(choices,query,input.value);
+    results.hidden=false; browse.textContent="Hide entities"; browse.setAttribute("aria-expanded","true");
+  }
+  hideEntityResults(picker) {
+    picker.querySelector(".entity-results").hidden=true;
+    const browse=picker.querySelector(".entity-browse");
+    browse.textContent="Browse entities"; browse.setAttribute("aria-expanded","false");
   }
   connectionFields(f,i) {
     const missing=f.device_id && !this.inventory.devices.some(d=>d.id===f.device_id);
     return `<details class="fixture-connections" ${f.device_id || f.entity_id ? "open" : ""}><summary>Home Assistant link (optional)</summary><p class="hint">Optional: connect this item to a device in Home Assistant.</p>
       <label>Home Assistant device<select name="device-${i}" aria-label="Home Assistant device">${option("","No device",f.device_id || "")}${missing ? option(f.device_id,"Saved device (not available)",f.device_id) : ""}${this.inventory.devices.map(d=>option(d.id,d.name,f.device_id)).join("")}</select></label>
-      ${field(`entity-${i}`,"Home Assistant entity",f.entity_id || "","text",`list="entities-${i}" maxlength="255" placeholder="Choose a light, switch or sensor"`)}<datalist id="entities-${i}">${this.entityOptions(f.device_id)}</datalist>${this.inventoryError ? `<p class="hint">${h(this.inventoryError)}</p>` : ""}${this.fixtureLinks(f)}</details>`;
+      ${this.entityPicker(`entity-${i}`,"Home Assistant entity",f.entity_id || "","Search by name or entity ID",f.device_id && !f.entity_id ? this.entityChoices(f.device_id) : null)}${this.inventoryError ? `<p class="hint">${h(this.inventoryError)}</p>` : ""}${this.fixtureLinks(f)}</details>`;
   }
   monitoringFields(c) {
-    const choices=kind=>Object.entries(this._hass?.states || {}).filter(([id,state])=>monitorCompatible(id,state,kind)).map(([id,state])=>`<option value="${h(id)}" label="${h(state.attributes?.friendly_name || id)}"></option>`).join("");
     return `<details class="energy-options" ${c.power_entity_id || c.energy_entity_id ? "open" : ""}><summary>Energy monitoring (optional)</summary><p class="hint">Link sensors that measure this entire circuit. A smart plug measures its appliance only; attach it to that fixture instead. Readings are shown as reported and are never added together.</p>
-      <div class="form-grid">${field("power_entity_id","Whole-circuit power sensor",c.power_entity_id || "","text",'list="power-options" maxlength="255" placeholder="Optional power sensor"')}${field("energy_entity_id","Whole-circuit energy sensor",c.energy_entity_id || "","text",'list="energy-options" maxlength="255" placeholder="Optional energy counter"')}</div><datalist id="power-options">${choices("power")}</datalist><datalist id="energy-options">${choices("energy")}</datalist>${this.monitorMarkup(c)}${this.monitorLinks(c)}<p class="hint">Power is the current reading. Energy is the sensor counter, not a calculated daily total. Open the sensor in Home Assistant for its history.</p></details>`;
+      <div class="form-grid">${this.entityPicker("power_entity_id","Whole-circuit power sensor",c.power_entity_id || "","Search power sensors")}${this.entityPicker("energy_entity_id","Whole-circuit energy sensor",c.energy_entity_id || "","Search energy sensors")}</div>${this.monitorMarkup(c)}${this.monitorLinks(c)}<p class="hint">Power is the current reading. Energy is the sensor counter, not a calculated daily total. Open the sensor in Home Assistant for its history.</p></details>`;
   }
   async attachPhoto(file,index) {
     if(!file || this.busy || this.editor?.type!=="circuit") return;
@@ -287,6 +318,18 @@ class BreakerBoard extends HTMLElement {
       else if(action === "print") this.printDialog();
       else if(action === "next-circuit") this.reviewNext();
       else if(action === "verify-today") this.shadowRoot.querySelector('[name="verified"]').value=localDate();
+      else if(action === "browse-entities") {
+        const picker=target.closest(".entity-picker");
+        if(picker.querySelector(".entity-results").hidden) this.showEntityResults(picker.querySelector("[data-entity-input]"));
+        else this.hideEntityResults(picker);
+      }
+      else if(action === "pick-entity") {
+        const picker=target.closest(".entity-picker"), input=picker.querySelector("[data-entity-input]");
+        input.value=target.dataset.entityId;
+        if(input.name.startsWith("entity-")) this.bindingChanged(input);
+        this.hideEntityResults(picker);
+        picker.querySelector(".entity-browse").focus();
+      }
       else if(action === "entity-info") {
         if(this._hass?.states?.[target.dataset.entity]) this.dispatchEvent(new CustomEvent("hass-more-info",{detail:{entityId:target.dataset.entity},bubbles:true,composed:true}));
       }
