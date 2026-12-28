@@ -19,6 +19,7 @@ on:
         default: patch
 permissions:
   contents: write
+  actions: read
 concurrency:
   group: auto-release
   cancel-in-progress: false
@@ -42,8 +43,16 @@ jobs:
         env:
           TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
           EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           tested=true
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            sha=$(git rev-parse HEAD)
+            if ! gh api "repos/$GITHUB_REPOSITORY/actions/workflows/checks.yml/runs?head_sha=$sha&branch=main&status=success" --paginate --jq '.workflow_runs[] | select(.conclusion == "success") | .id' | grep -q '[0-9]'; then
+              echo 'No successful Checks run for exact main commit' >&2
+              exit 1
+            fi
+          fi
           if [ "$EVENT" = "workflow_run" ] && [ "$(git rev-parse HEAD)" != "$TESTED_SHA" ]; then
             tested=false
           fi
