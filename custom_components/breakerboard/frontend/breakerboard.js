@@ -1,8 +1,8 @@
 import {escapeHTML as h, uid, label, rooms, matches, validate, kinds, printHTML,
-  roomNames, numberedFixtures, copyFixture, needsVerification, localDate, printPresets, printOptions, areaFor, areaRooms, panelCircuits, breakerSlots, handleSets, handlePosition, handleLabel, projectCircuit, newBreaker, putCircuit, removeCircuit, arrangeBreaker, breakerStarts, finishBreaker} from "./core.js?v=0.6.0-beta.1";
-import {photoIds,makeBackup,parseBackup,preparePhoto,monitorCompatible,monitorReading,MAX_BACKUP_BYTES} from "./media.js?v=0.6.0-beta.1";
+  roomNames, numberedFixtures, copyFixture, needsVerification, localDate, printPresets, printOptions, areaFor, areaRooms, panelCircuits, breakerSlots, handleSets, handlePosition, handleLabel, projectCircuit, newBreaker, putCircuit, removeCircuit, arrangeBreaker, breakerStarts, finishBreaker, breakerMetadata} from "./core.js?v=0.6.0";
+import {photoIds,makeBackup,parseBackup,preparePhoto,monitorCompatible,monitorReading,MAX_BACKUP_BYTES} from "./media.js?v=0.6.0";
 
-const styleURL = new URL("./style.css?v=0.6.0-beta.1", import.meta.url).href;
+const styleURL = new URL("./style.css?v=0.6.0", import.meta.url).href;
 const clone = value => structuredClone(value);
 // A breaker is the device you can pull out; a circuit is what one handle, or a tied set of handles, controls.
 const breakerName = b => b.type==="standard" ? ["Single-pole","Double-pole","Triple-pole"][b.span-1] : b.type==="tandem" ? "Tandem" : "Quad";
@@ -225,11 +225,12 @@ class BreakerBoard extends HTMLElement {
     if(handle!==undefined) this.shadowRoot.querySelector(`#breaker-form [name="name-${this.editor.value.circuits.findIndex(c=>c.handles.includes(handle))}"]`)?.focus();
   }
   arrange() {
-    const e=this.editor, plan=arrangeBreaker(this.selectedPanel,e.source,e.shape,e);
-    Object.assign(e,{plan,value:{...plan.breaker,...e.fields}});
+    const e=this.editor, plan=arrangeBreaker(this.selectedPanel,{...e.source,...e.fields},e.shape,e);
+    Object.assign(e,{plan,value:plan.breaker});
   }
   drawBreakerForm() {
     const e=this.editor, p=this.selectedPanel, v=e.value, d=this.shadowRoot.querySelector("dialog"), scroll=d.scrollTop, moreOpen=d.querySelector("#breaker-form details")?.open ?? Boolean(v.part_number || v.notes);
+    const own={...e.source,...e.fields};
     const current=breakerStarts(p,e.source,v.type,v.span).starts, tie=(key,hs,where)=>`<label class="checkbox"><input type="checkbox" name="tie" value="${key}" ${e.plan.ties[key]?"checked":""}><span>Tie ${h(handleLabel(v,hs).replace("/"," and "))} <small>(${where})</small></span></label>`;
     const changes=this.breakerChanges();
     this.openDialog(`<form id="breaker-form" novalidate><div class="dialog-head"><div><span class="eyebrow">${h(p.name)} · ${e.saved?"EDIT BREAKER":"NEW BREAKER"}</span><h2 id="dialog-title">${h(breakerTitle(v))}</h2></div></div>
@@ -241,7 +242,7 @@ class BreakerBoard extends HTMLElement {
       <div class="draft ${this.realistic?"realistic":""}"><div class="slot physical-slot left ${v.type}">${this.drawBreaker(v,"edit")}</div></div>
       ${v.type==="quad"?`<fieldset class="breaker-ties"><legend>Handle ties</legend>${tie("inner",[1,2],"inner two")}${tie("outer",[0,3],"outer two")}<p class="hint">Tied handles switch together and are one circuit, such as an oven or a dryer.</p></fieldset>`:""}
       <div class="breaker-changes" role="status">${changes.length?`<strong>When you save</strong><ul>${changes.map(x=>`<li>${h(x)}</li>`).join("")}</ul>`:""}</div>
-      <details class="energy-options" ${moreOpen?"open":""}><summary>Part number and notes</summary>${field("part_number","Part number",v.part_number,"text",'maxlength="200" placeholder="Manufacturer part number"')}<label>Breaker notes<textarea name="breaker_notes" maxlength="5000" rows="3">${h(v.notes)}</textarea></label></details>
+      <details class="energy-options" ${moreOpen?"open":""}><summary>Part number and notes</summary>${e.plan.covered.length?'<p class="hint">Edit the selected breaker’s details here. Notes and part numbers from the covered breakers are preserved when saving.</p>':""}${field("part_number","Part number",own.part_number,"text",'maxlength="200" placeholder="Manufacturer part number"')}<label>Breaker notes<textarea name="breaker_notes" maxlength="5000" rows="3">${h(own.notes)}</textarea></label></details>
       ${formActions(e.saved?"Save breaker":"Add breaker",e.saved?button("Delete breaker","delete-breaker",'class="danger"'):"")}</form>`,"breaker");
     d.scrollTop=scroll;
   }
@@ -254,6 +255,7 @@ class BreakerBoard extends HTMLElement {
       ...plan.split.map(b=>b.circuits.length?`The circuits in ${spaces(b)} move to their own tandem breaker.`:`An unlabeled tandem breaker stays in ${spaces(b)}.`),
       ...(freed.length?[`Space${freed.length>1?"s":""} ${freed.join(" and ")} will be empty.`]:[]),
       ...plan.merged.map(m=>{const c=v.circuits.find(c=>c.id===m.into);return `“${m.name}” on ${m.from} joins “${c.name}” on ${handleLabel(v,c.handles)}. Its fixtures and notes are kept.`;}),
+      ...plan.ratingConflicts.map(m=>`Different recorded ratings for ${handleLabel(v,v.circuits.find(c=>c.id===m.id).handles)}: ${m.records.map(r=>`${r.position}: ${r.amps}A`).join(", ")}. Confirm the correct recorded rating before saving; the original ratings are kept in notes.`),
       ...v.circuits.filter(c=>before.get(c.id)?.verified && !c.verified).map(c=>`“${c.name}” will need checking again.`)];
   }
   readBreakerForm() {
@@ -269,8 +271,9 @@ class BreakerBoard extends HTMLElement {
     });
     for(const [key,name] of [["part_number","part_number"],["notes","breaker_notes"]]) {
       const text=String(data.get(name) ?? "");
-      if(text!==e.value[key]) e.fields[key]=e.value[key]=text;
+      if(text!==(e.fields[key] ?? e.source[key])) e.fields[key]=text;
     }
+    Object.assign(e.value,breakerMetadata({...e.source,...e.fields},e.plan.covered));
   }
   changeBreaker(input) {
     const e=this.editor, {name,value,checked}=input; let problem;
@@ -296,7 +299,15 @@ class BreakerBoard extends HTMLElement {
   async saveBreaker() {
     this.readBreakerForm();
     const candidate=clone(this.doc), p=candidate.panels.find(x=>x.id===this.panelId);
-    p.breakers=[...clone(this.editor.plan.others),finishBreaker(this.editor.value,this.editor.savedIds)].sort((a,b)=>a.slot-b.slot);
+    const {plan,value,savedIds}=this.editor, finished=finishBreaker(value,savedIds);
+    if(plan.ratingConflicts.length) {
+      const details=plan.ratingConflicts.map(m=>{
+        const c=finished.circuits.find(x=>x.id===m.id);
+        return `${handleLabel(finished,c.handles)}: recorded ${m.records.map(r=>`${r.position} ${r.amps}A`).join(", ")}; save as ${c.amps}A.`;
+      }).join("\n");
+      if(!confirm(`Different recorded amperage ratings. Check the directory entry against the marked rating before confirming. Original ratings will be kept in the notes.\n\n${details}`)) return false;
+    }
+    p.breakers=[...clone(plan.others),finished].sort((a,b)=>a.slot-b.slot);
     return this.commit(candidate);
   }
   directoryList() {

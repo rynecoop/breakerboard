@@ -73,7 +73,7 @@ The install ZIP uses that same `custom_components/breakerboard/` layout; extract
 Register this JavaScript module under dashboard resources:
 
 ```text
-/breakerboard_static/breakerboard.js?v=0.6.0-beta.1
+/breakerboard_static/breakerboard.js?v=0.6.0
 ```
 
 Then add a manual card:
@@ -156,7 +156,9 @@ will change:
 - Tying two handles joins their circuits. The joined circuit keeps both sets of
   fixtures and notes, and the other circuit's name and amps go in its notes.
   Circuits with different power or energy sensors can't be joined until you
-  remove one.
+  remove one. Different recorded amperage ratings require explicit confirmation; both original ratings are kept in notes.
+- If a draft circuit would fall outside the new shape, clear its label and amps or select a shape that includes it. The existing draft is not silently discarded.
+- Editing the selected breaker’s part number and notes before a conversion does not overwrite the other covered breakers’ hardware details.
 
 Only spaces that can work are offered. Trying another type and going back loses
 nothing, because nothing changes until you save.

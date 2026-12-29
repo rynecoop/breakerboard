@@ -117,7 +117,7 @@ test("tying handles joins their circuits and keeps fixtures, notes and the other
   const {d}=panelWith(breaker(20,"quad",2,circuit("one",[1],{amps:50,power_entity_id:"sensor.oven"}),circuit("two",[2],{amps:40,notes:"North wall"})));
   const r=arrange(d,"b-20",{type:"quad",span:2,slot:20,ties:{inner:true}}), c=r.breaker.circuits.find(c=>c.id==="one");
   assert.equal(r.at.one,"20B/22A");assert.equal(c.amps,50);assert.equal(c.verified,"");assert.equal(c.power_entity_id,"sensor.oven");
-  assert.equal(c.notes,"Also recorded here: two (40A)\nNorth wall");assert.deepEqual(c.fixtures.map(f=>f.id),["f-one","f-two"]);
+  assert.equal(c.notes,"Also recorded here: two (40A)\nNorth wall\nRecorded ratings before joining: one (20B): 50A; two (22A): 40A");assert.deepEqual(c.fixtures.map(f=>f.id),["f-one","f-two"]);
   assert.deepEqual(r.merged,[{name:"two",from:"22A",into:"one"}]);
   const outer=arrange(r.d,"b-20",{type:"quad",span:2,slot:20,ties:{inner:false,outer:true}},{edits:{one:{name:"Oven"}},extras:[{c:{...circuit("new",[]),fixtures:[]},spots:[[22,1]]}]});
   assert.equal(outer.at.one,"20B");assert.equal(outer.at.new,"20A/22B");assert.equal(outer.breaker.circuits.find(c=>c.id==="one").name,"Oven");

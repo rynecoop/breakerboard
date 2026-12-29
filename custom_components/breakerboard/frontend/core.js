@@ -138,7 +138,7 @@ const spotsOf = (b,c) => b.type==="standard" ? breakerSlots(b).map(n=>[n,null]) 
 function mergeCircuits(circuits) {
   const [first,...rest]=circuits, merged={...first,fixtures:circuits.flatMap(c=>c.fixtures),
     name:circuits.find(c=>c.name.trim())?.name ?? "",amps:circuits.find(c=>c.amps!=="")?.amps ?? "",
-    notes:[first.notes,...rest.flatMap(c=>[c.name.trim() && c.name!==first.name?`Also recorded here: ${c.name}${c.amps===""?"":` (${c.amps}A)`}`:"",c.notes])].filter(Boolean).join("\n")};
+    notes:[first.notes,...rest.flatMap(c=>[c.name.trim() && (c.name!==first.name || c.amps!==first.amps)?`Also recorded here: ${c.name}${c.amps===""?"":` (${c.amps}A)`}`:"",c.notes])].filter(Boolean).join("\n")};
   for(const key of ["power_entity_id","energy_entity_id"]) {
     const linked=circuits.filter(c=>c[key]);
     if(new Set(linked.map(c=>c[key])).size>1) throw new Error(`${linked.map(c=>c.name).join(" and ")} have different ${key.split("_")[0]} sensors. Remove one before joining them.`);
@@ -164,7 +164,10 @@ export function arrangeBreaker(panel,source,{type,span,slot,ties={}},{edits={},e
   }
   const pool=[...(saved?[source]:[]),...covered].flatMap(b=>b.circuits.map(c=>({before:c,from:handleLabel(b,c.handles),c:{...c,...edits[c.id]},
     spots:spotsOf(b,c).map(([n,half])=>[n+(b===source?shift:0),half])})));
-  pool.push(...extras.filter(x=>x.c.name.trim() || x.c.amps!=="").map(x=>({c:x.c,spots:x.spots})));
+  const entered=extras.filter(x=>x.c.name.trim() || x.c.amps!=="");
+  const outside=entered.find(x=>!x.spots.some(([n])=>inside(n)));
+  if(outside) throw new Error(`Draft circuit "${outside.c.name || "Unnamed"}" is outside the new breaker. Clear its name and amps first, or choose a shape that includes it.`);
+  pool.push(...entered.map(x=>({c:x.c,spots:x.spots})));
   const handlesFor=spots=>[...new Set(spots.filter(([n])=>inside(n)).flatMap(([n,half],_,all)=>{
     if(type==="standard") return now.map((_,i)=>i);
     if(type==="tandem") return [half ?? 0];
@@ -175,11 +178,20 @@ export function arrangeBreaker(panel,source,{type,span,slot,ties={}},{edits={},e
   const tied=pair=>kept.some(x=>pair.every(i=>x.handles.includes(i)));
   const inner=type==="quad" && (ties.inner ?? tied([1,2])), outer=type==="quad" && (ties.outer ?? tied([0,3]));
   const groups=type==="standard"?[now.map((_,i)=>i)]:type==="tandem"?[[0],[1]]:[...(outer?[[0,3]]:[[0],[3]]),...(inner?[[1,2]]:[[1],[2]])];
-  const merged=[], circuits=groups.sort((a,b)=>a[0]-b[0]).map(handles=>{
+  const merged=[], ratingConflicts=[], circuits=groups.sort((a,b)=>a[0]-b[0]).map(handles=>{
     // Saved circuits come first, so a join keeps the ID that fixtures and history belong to.
     const here=kept.filter(x=>handles.includes(x.handles[0])).sort((a,b)=>!a.before-!b.before);
     if(!here.length) return blankCircuit(handles);
     const c={...mergeCircuits(here.map(x=>x.c)),handles};
+    const records=here.flatMap(x=>{
+      const position=x.from || x.spots.map(([n,h])=>n+(h===null?"":h?"B":"A")).join("/");
+      const current={name:x.c.name,position,amps:x.c.amps};
+      return x.before && x.before.amps!==x.c.amps?[{name:x.before.name,position,amps:x.before.amps},current]:[current];
+    }).filter(x=>x.amps!=="");
+    if(here.length>1 && new Set(records.map(x=>x.amps)).size>1) {
+      ratingConflicts.push({id:c.id,records});
+      c.notes=[c.notes,`Recorded ratings before joining: ${records.map(x=>`${x.name || "Unnamed"} (${x.position}): ${x.amps}A`).join("; ")}`].filter(Boolean).join("\n");
+    }
     if(here.length>1 || (here[0].before && here[0].from!==handleLabel(target,handles))) c.verified="";
     for(const x of here.slice(1)) if(x.before) merged.push({name:x.before.name,from:x.from,into:c.id});
     return c;
@@ -192,12 +204,17 @@ export function arrangeBreaker(panel,source,{type,span,slot,ties={}},{edits={},e
     if(!split.has(n)) split.set(n,newBreaker(n,"tandem"));
     split.get(n).circuits.push({...x.c,handles:[half ?? 0]});
   }
+  return {breaker:{...target,...breakerMetadata(source,covered),circuits},others:[...others.filter(b=>!covered.includes(b)),...split.values()],covered,split:[...split.values()],merged,ratingConflicts,ties:{inner,outer}};
+}
+// Edit the selected breaker's metadata separately from inherited details. Never
+// overwrite the other breakers' history when the editor changes shape.
+export function breakerMetadata(source,covered) {
   let {part_number,notes}=source;
   for(const b of covered) {
     if(b.part_number && part_number && b.part_number!==part_number) notes=[notes,`Part number recorded in ${breakerSlots(b).join("/")}: ${b.part_number}`].filter(Boolean).join("\n");
     part_number=part_number || b.part_number; notes=[notes,b.notes].filter(Boolean).join("\n");
   }
-  return {breaker:{...target,part_number,notes,circuits},others:[...others.filter(b=>!covered.includes(b)),...split.values()],covered,split:[...split.values()],merged,ties:{inner,outer}};
+  return {part_number,notes};
 }
 // Every starting space where this breaker could have the given type, or why there is none.
 export function breakerStarts(panel,source,type,span) {

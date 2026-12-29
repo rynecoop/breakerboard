@@ -1,10 +1,28 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
+
+- Preserve differing recorded amperage ratings, even when circuit names match, and require explicit confirmation before joining those records.
+- Prevent a shape change from silently discarding an entered draft circuit.
+- Preserve all covered breakers’ hardware notes and part-number history while changing types, even after editing the selected breaker’s metadata.
+- Thanks to **Lyle Troxell (@lyle)** for the visual breaker editor, consistent Save/Cancel and Undo workflow, and accessible controls ([#17](https://github.com/rynecoop/breakerboard/pull/17)).
 
 - Edit a breaker on its drawing: pick its type from pictures, type each circuit's name and amps where they are in the panel, and tie handles. Any type can become any other, and the form lists what else will change. This replaces "Convert to quad", "Split into two tandems" and "Combine".
 - One way to save: every form has Cancel and Save, and leaving one with changes asks first. Deleting a circuit or panel now saves at once instead of waiting for "Save changes". Undo appears after each save.
 - The circuit form no longer moves a circuit or changes its breaker's type. Choose **Edit breaker** there instead.
+
+### Also included since v0.5.0
+
+- One meaning for each word: a **breaker** is the device you can pull out, and a **circuit** is what one handle, or a tied set of handles, controls. "Physical breaker" and "hardware" are now "breaker", and "Save breaker" on the circuit form is now "Save circuit". Saved data and backups did not change.
+- A short guide with pictures explains breakers and circuits the first time you open BreakerBoard in a browser. To read it again, choose **More options → Breakers and circuits**.
+- Breakers are drawn to scale: every space has the same height, tandem and quad handles are half of one, and a bar joins tied handles.
+- The visual editor supports converting from either tandem of a pair and lists affected spaces before saving.
+- Split an untied quad back into two tandems without deleting its circuits.
+- The button that turns off the realistic look is readable on dark themes.
+- Preserve both physical tandem positions when splitting a quad, even if neither half has labeled circuits.
+- Thanks to **Lyle Troxell (@lyle)** for contributing the quad conversion and dark-theme fixes ([#15](https://github.com/rynecoop/breakerboard/pull/15)), and the breaker/circuit terminology, illustrated guide, scaled panel, and accessibility improvements ([#16](https://github.com/rynecoop/breakerboard/pull/16)).
+
+**Upgrade notice:** Schema 3 is unchanged. Back up your directory, including photos, and take a Home Assistant backup before updating. BreakerBoard records the directory only; it does not validate electrical compatibility.
 
 ## 0.6.0-beta.1
 

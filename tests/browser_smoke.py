@@ -327,6 +327,14 @@ async def main():
         await physical.locator('[data-slot="20"]').click()
         form=physical.locator("#breaker-form")
         await form.get_by_role("radio",name="Quad",exact=False).check(force=True)
+        # A populated draft handle outside a smaller shape must stay visible and editable.
+        await form.get_by_label("Circuit name for 22B",exact=True).fill("Draft lower circuit")
+        await form.get_by_label("Amps for 22B",exact=True).fill("15")
+        await form.get_by_role("radio",name="Tandem",exact=False).click(force=True)
+        await form.locator(".form-error").filter(has_text="outside the new breaker").wait_for()
+        assert await form.get_by_label("Circuit name for 22B",exact=True).input_value()=="Draft lower circuit"
+        await form.get_by_label("Circuit name for 22B",exact=True).fill("")
+        await form.get_by_label("Amps for 22B",exact=True).fill("")
         await form.get_by_label("Circuit name for 20B",exact=True).fill("Test oven")
         await form.get_by_label("Amps for 20B",exact=True).fill("50")
         await form.get_by_text("Tie 20B and 22A",exact=False).click()
@@ -384,10 +392,15 @@ async def main():
             await form.get_by_role("radio",name="Tandem",exact=False).check(force=True)
             await form.get_by_label(f"Circuit name for {space}A",exact=True).fill(f"Half in {space}")
             await form.get_by_label(f"Amps for {space}A",exact=True).fill("15")
+            await form.get_by_text("Part number and notes",exact=True).click()
+            await form.get_by_label("Part number",exact=True).fill(f"PART-{space}")
+            await form.get_by_label("Breaker notes",exact=True).fill(f"Hardware in {space}")
             await form.get_by_role("button",name="Add breaker",exact=True).click()
             await physical.get_by_role("button",name=f"Circuit {space}A: Half in {space}",exact=True).wait_for()
         await physical.get_by_role("button",name="Tandem breaker · space 26",exact=True).click()
         await form.get_by_label("Circuit name for 26A",exact=True).fill("Renamed half")
+        await form.get_by_label("Part number",exact=True).fill("PART-26-UPDATED")
+        await form.get_by_label("Breaker notes",exact=True).fill("Updated hardware in 26")
         await form.get_by_role("radio",name="Quad",exact=False).check(force=True)
         assert await form.get_by_label("Spaces",exact=True).locator("option").all_inner_texts()==["24/26","26/28"]
         await form.get_by_label("Spaces",exact=True).select_option("24")
@@ -402,6 +415,11 @@ async def main():
         await form.get_by_label("Spaces",exact=True).select_option("24")
         await form.get_by_role("button",name="Save breaker",exact=True).click()
         await physical.get_by_role("button",name="Quad breaker · spaces 24/26",exact=True).click()
+        assert await form.get_by_label("Part number",exact=True).input_value()=="PART-26-UPDATED"
+        notes=await form.get_by_label("Breaker notes",exact=True).input_value()
+        assert "Updated hardware in 26" in notes and "Hardware in 24" in notes
+        assert "Part number recorded in 24: PART-24" in notes
+        assert notes.count("Hardware in 24")==1
         # Details save the breaker first, and the circuit form leads back to it.
         await form.get_by_label("Amps for 26A",exact=True).fill("20")
         await form.get_by_role("button",name="Details for 26A",exact=False).click()
@@ -414,6 +432,24 @@ async def main():
         for space,name in (("24","Half in 24"),("26","Renamed half")):
             assert await physical.get_by_role("button",name=f"Tandem breaker · space {space}",exact=True).count()==1
             assert await physical.get_by_role("button",name=f"Circuit {space}A: {name}",exact=True).count()==1
+        # Same-name circuit records with differing ratings require confirmation and retain their history.
+        await physical.locator('[data-slot="28"]').click()
+        await form.get_by_role("radio",name="Quad",exact=False).check(force=True)
+        for position,amps in (("28B","50"),("30A","40")):
+            await form.get_by_label(f"Circuit name for {position}",exact=True).fill("Same oven")
+            await form.get_by_label(f"Amps for {position}",exact=True).fill(amps)
+        await form.get_by_role("button",name="Add breaker",exact=True).click()
+        await physical.get_by_role("button",name="Quad breaker · spaces 28/30",exact=True).click()
+        await form.get_by_text("Tie 28B and 30A",exact=False).click()
+        await form.locator(".breaker-changes").filter(has_text="Different recorded ratings").wait_for()
+        confirmations=[]
+        physical.on("dialog",lambda d: confirmations.append(d.message))
+        await form.get_by_role("button",name="Save breaker",exact=True).click()
+        await physical.get_by_role("button",name="Circuit 28B/30A: Same oven",exact=True).wait_for()
+        assert any("Different recorded amperage ratings" in msg and "50A" in msg and "40A" in msg for msg in confirmations)
+        saved=await physical.evaluate("""JSON.parse(localStorage.getItem('breakerboard-demo-v1'))""")
+        joined=next(c for b in saved["panels"][0]["breakers"] if b["slot"]==28 for c in b["circuits"] if c["handles"]==[1,2])
+        assert "50A" in joined["notes"] and "40A" in joined["notes"] and joined["verified"]==""
         await physical_context.close()
         assert not errors, errors
         print("PASS: full directory workflows, guided mapping, printing, photo upload/export/restore, read-only photo viewing, device/entity mapping, native entity details and optional live circuit monitors")
