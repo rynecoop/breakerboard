@@ -62,7 +62,7 @@ jobs:
         if: ${{ hashFiles('tests/upgrade_smoke.py') != '' }}
         run: |
           mkdir -p "$RUNNER_TEMP/breakerboard-releases"
-          for version in 0.4.3 0.5.0-beta.1; do
+          for version in 0.4.3 0.5.0-beta.1 0.6.0-beta.1; do
             curl --fail --location --silent --show-error --retry 3 --max-time 90 \
               "https://github.com/rynecoop/breakerboard/releases/download/v$version/breakerboard-$version.zip" \
               -o "$RUNNER_TEMP/breakerboard-releases/breakerboard-$version.zip"
@@ -72,6 +72,11 @@ jobs:
           .runtime-env/bin/python tests/upgrade_smoke.py \
             "$RUNNER_TEMP/breakerboard-releases/breakerboard-0.4.3.zip" \
             "$RUNNER_TEMP/breakerboard-releases/breakerboard-0.5.0-beta.1.zip" \
+            "dist/breakerboard-$version.zip"
+          # Preserve the historical rehearsal above and exercise the actual published current beta.
+          .runtime-env/bin/python tests/upgrade_smoke.py \
+            "$RUNNER_TEMP/breakerboard-releases/breakerboard-0.4.3.zip" \
+            "$RUNNER_TEMP/breakerboard-releases/breakerboard-0.6.0-beta.1.zip" \
             "dist/breakerboard-$version.zip"
   hacs:
     runs-on: ubuntu-latest

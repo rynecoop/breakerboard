@@ -12,8 +12,8 @@ A free, open-source electrical panel directory for Home Assistant. Build a visua
 
 ## Included
 
-- Quick labeling of empty standard breaker spaces, guided first-panel setup and automatic saving with revision checks.
-- Optional energy directory and undo of the previous saved change during the current session.
+- Quick labeling of empty standard breaker spaces, guided first-panel setup, and saves checked against changes from other devices.
+- Optional energy directory, and undo after each save.
 - Visual US-style panels with odd spaces on the left and even spaces on the right.
 - Multiple named panels, locations, main ratings and custom even space counts (2–120).
 - One-, two- and three-pole circuits; multi-pole breakers occupy adjacent rows on the same side.
@@ -25,7 +25,7 @@ A free, open-source electrical panel directory for Home Assistant. Build a visua
 - Private fixture photos, uploaded locally, resized and normalized to JPEG without EXIF metadata.
 - Optional whole-circuit power and energy sensor links, with live readings and native sensor history/details.
 - Batch-add numbered fixtures, continue room numbering across circuits, duplicate fixtures and reuse room names.
-- Guided mapping queue with progress, explicit verification and an Apply & next workflow.
+- Guided mapping queue with progress, explicit verification and a "Save and check next" workflow.
 - Search by circuit name/number, room, fixture, type or notes.
 - Room and fixture directory across panels.
 - Explicit mapping verification dates; imported and newly entered circuits start unverified.
@@ -73,7 +73,7 @@ The install ZIP uses that same `custom_components/breakerboard/` layout; extract
 Register this JavaScript module under dashboard resources:
 
 ```text
-/breakerboard_static/breakerboard.js?v=0.6.0-beta.1
+/breakerboard_static/breakerboard.js?v=0.6.0
 ```
 
 Then add a manual card:
@@ -91,15 +91,15 @@ type: custom:breakerboard-card
 ## Everyday workflow
 
 1. Create a panel with its actual number of numbered spaces. A new panel opens **Quick label** so you can name several empty spaces at once.
-2. Tap an empty space. Enter the circuit's name, amps and pole count.
-3. Add individual fixtures: for example, **Kitchen → Outlet beside refrigerator → outlet**.
+2. Tap an empty space and choose the breaker's type. Enter what each handle powers and its amps on the drawing, then choose **Add breaker**.
+3. Tap a circuit's label to add individual fixtures: for example, **Kitchen → Outlet beside refrigerator → outlet**.
 4. Enter a verification date only after checking the assignment.
-5. Choose **Save circuit**. Changes are saved to Home Assistant automatically.
+5. Choose **Save circuit**. Nothing changes until you save; **Cancel** asks before it discards your edits. **Undo** appears after each save.
 6. Use **Find a circuit** or **Rooms** when you need to locate a circuit.
 
 For faster setup, open **Check labels → Review next circuit**. In the circuit editor, expand **Add numbered fixtures in a batch** to create a set such as Outlet #1–#6. Numbering continues across circuits in the same room; explicit duplicate numbers are rejected. Room fields suggest previously used room names and Home Assistant areas. A fixture can match a unique Home Assistant area by room name, select an area explicitly, or remain free text. Linked fixtures use the persistent area ID, display the current area name, and retain the last known room name if the area is unavailable. **Duplicate fixture** preserves its type, notes and area ID while assigning a fresh name and ID.
 
-Changing a circuit assignment or adding, removing or editing mapped fixtures clears its previous verification date. After checking the mapping, choose **I checked this today**. **Apply & next unchecked** saves the change and moves to another pending circuit.
+Changing a circuit assignment or adding, removing or editing mapped fixtures clears its previous verification date. After checking the mapping, choose **I checked this today**. **Save and check next** saves the change and moves to another pending circuit.
 
 Every save is checked against the directory's current revision. If saving fails, your edits stay visible with a **Save changes** button to retry. If another device saved first, BreakerBoard refuses to overwrite that newer revision; back up your work before reloading. **More options → Undo last saved change** reverts the most recent save made in the current session. **Restore directory** replaces the whole directory after confirmation. **Back up directory** exports the current directory.
 
@@ -127,8 +127,8 @@ In the panel view:
 
 - Tap a **label** to edit its circuit: name, amps, rooms, fixtures, monitors and
   verification.
-- Tap the **handles** to edit their breaker: starting space, type, part number
-  and notes, or to add a circuit to free handles.
+- Tap the **handles** to edit their breaker: type, spaces, tied handles, part
+  number and notes, and the name and amps of each circuit.
 
 The panel is drawn to scale. Every space has the same height, a tandem or quad
 handle is half of one, and a bar joins tied handles. A row grows only when its
@@ -141,18 +141,33 @@ There are three breaker types:
 - **Quad:** two spaces on the same side, four handles. A circuit can use one
   handle or a tied pair: the two inner handles or the two outer ones.
 
-Tap **+ Add breaker** to record one. A tied circuit appears once with both
-positions (for example 6B/8A). Search also finds the part number and notes of
-the breaker a circuit is on. Moving a breaker clears the verification dates of
-its circuits. The **Realistic look** toggle is a preference of the current
-browser; the default follows Home Assistant colors.
+Tap an empty space or **+ Add breaker** to record one. The form shows the breaker
+as it looks in the panel: type each circuit's name on its label and its amps on
+its handle, and leave unused handles blank.
 
-If you recorded a quad as two tandems, open the tandem in either space and
-choose **Convert to quad**. This keeps circuits and fixtures, and does not guess
-which handles are tied. **Split into two tandems** reverses it once no handles
-are tied. Combine two inner or outer handles only after you confirm that they
-are tied. The combined circuit keeps both sets of fixtures and notes, clears its
-verification, and refuses different amps or monitor IDs until you correct them.
+![Editing a quad breaker: its type, the name and amps of each circuit, and which handles are tied](docs/images/breaker-editor.png)
+
+You can change a breaker's type at any time. **When you save** lists what else
+will change:
+
+- A bigger type takes over the breakers it covers. Two tandems become a quad, and
+  two single-pole breakers become one double-pole.
+- A smaller type leaves the other space as its own tandem, or empty.
+- Tying two handles joins their circuits. The joined circuit keeps both sets of
+  fixtures and notes, and the other circuit's name and amps go in its notes.
+  Circuits with different power or energy sensors can't be joined until you
+  remove one. Different recorded amperage ratings require explicit confirmation; both original ratings are kept in notes.
+- If a draft circuit would fall outside the new shape, clear its label and amps or select a shape that includes it. The existing draft is not silently discarded.
+- Editing the selected breaker’s part number and notes before a conversion does not overwrite the other covered breakers’ hardware details.
+
+Only spaces that can work are offered. Trying another type and going back loses
+nothing, because nothing changes until you save.
+
+A tied circuit appears once with both positions (for example 6B/8A). Search also
+finds the part number and notes of the breaker a circuit is on. Circuits that
+move or join another one need checking again, so their verification dates are
+cleared. The **Realistic look** toggle is a preference of the current browser;
+the default follows Home Assistant colors.
 This is a directory, not an electrical compatibility or safety validator.
 
 ## Devices, photos and optional energy monitoring

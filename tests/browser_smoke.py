@@ -63,10 +63,35 @@ async def main():
         await page.get_by_text("Outlet beside entry door", exact=True).wait_for()
         await page.get_by_role("button", name="Panel", exact=True).click()
         await page.get_by_role("button", name="Circuit 29A: Storage lights", exact=True).click()
-        await page.get_by_label("Starting space", exact=True).fill("2")
-        await page.get_by_role("button", name="Save circuit", exact=True).click()
-        await page.locator(".form-error").filter(has_text="Overlapping").wait_for()
-        await page.get_by_role("button", name="Close", exact=True).click()
+        # A form is a draft: nothing changes until Save, and leaving asks before it discards edits.
+        name = page.get_by_label("Circuit name", exact=True)
+        questions = []
+        async def answer(accept, act):
+            async def handle(dialog):
+                questions.append(dialog.message)
+                await (dialog.accept() if accept else dialog.dismiss())
+            page.once("dialog", handle)
+            await act
+        await name.fill("Not saved")
+        await answer(False, page.get_by_role("button", name="Cancel", exact=True).click())
+        assert await name.input_value() == "Not saved"
+        await answer(False, page.keyboard.press("Escape"))
+        assert await name.input_value() == "Not saved"
+        await answer(True, page.keyboard.press("Escape"))
+        assert questions == ["Discard your changes?"] * 3, questions
+        await page.get_by_role("button", name="Circuit 29A: Storage lights", exact=True).click()
+        await page.keyboard.press("Escape")
+        assert await page.locator("dialog[open]").count() == 0 and len(questions) == 3
+        # Deleting saves at once, like every other edit, and Undo brings the circuit back.
+        await page.get_by_role("button", name="Circuit 29A: Storage lights", exact=True).click()
+        await answer(True, page.get_by_role("button", name="Delete circuit", exact=True).click())
+        await page.get_by_role("status").filter(has_text="Directory saved").wait_for()
+        assert await page.get_by_role("button", name="Circuit 29A: Storage lights", exact=True).count() == 0
+        assert "Storage lights" not in await page.evaluate("localStorage.getItem('breakerboard-demo-v1')")
+        undo = page.get_by_role("button", name="Undo", exact=True)
+        await page.wait_for_function("() => { const e=document.querySelector('breakerboard-panel').shadowRoot.querySelector('.toast [data-action=undo]')?.getBoundingClientRect(); return e && e.top>=0 && e.bottom<=innerHeight; }")
+        await undo.click()
+        await page.get_by_role("button", name="Circuit 29A: Storage lights", exact=True).wait_for()
         # A phone sees both sides and all actions without horizontal overflow.
         await page.set_viewport_size({"width": 390, "height": 844})
         await page.screenshot(path=str(OUT / "phone.png"), full_page=True)
@@ -96,9 +121,9 @@ async def main():
         assert await page.get_by_label("Circuit name", exact=True).input_value() == "Kitchen & dining lights"
         await page.locator("details").filter(has=page.get_by_text("Notes and checked date", exact=True)).evaluate("e => e.open = true")
         await page.get_by_role("button", name="I checked this today", exact=True).click()
-        await page.get_by_role("button", name="Apply & next unchecked", exact=True).click()
+        await page.get_by_role("button", name="Save and check next", exact=True).click()
         assert await page.get_by_label("Circuit name", exact=True).input_value() == "Bedrooms"
-        await page.get_by_role("button", name="Close", exact=True).click()
+        await page.get_by_role("button", name="Cancel", exact=True).click()
         await page.get_by_role("status").filter(has_text="Directory saved").wait_for()
         await page.get_by_role("button", name="Panel", exact=True).click()
         await page.get_by_role("button", name="Print sheet", exact=True).click()
@@ -183,7 +208,7 @@ async def main():
         await page.get_by_role("heading", name="Label your circuits", exact=True).wait_for()
         await page.get_by_label("Circuit name", exact=True).first.fill("Workshop lights")
         await page.get_by_label("Amps", exact=True).first.fill("15")
-        await page.get_by_role("button", name="Apply labels", exact=True).click()
+        await page.get_by_role("button", name="Save labels", exact=True).click()
         await page.get_by_role("heading", name="Workshop subpanel", exact=True).wait_for()
         await page.get_by_role("status").filter(has_text="Directory saved").wait_for()
         # Photos, device/entity mappings and whole-circuit monitoring share one workflow.
@@ -298,16 +323,32 @@ async def main():
         physical.on("pageerror", lambda err: errors.append(str(err)))
         await physical.goto(base)
         await physical.get_by_role("heading",name="Main panel",exact=True).wait_for()
-        await physical.get_by_role("button",name="+ Add breaker",exact=True).click()
-        await physical.get_by_label("Starting space",exact=True).fill("20")
-        await physical.get_by_label("Breaker type",exact=True).select_option("quad")
-        await physical.get_by_label("Part number",exact=True).fill("Q-TEST-50")
-        await physical.get_by_role("button",name="Save breaker",exact=True).click()
-        await physical.get_by_label("Available handles",exact=True).select_option("1,2")
-        await physical.get_by_role("button",name="Add circuit",exact=True).click()
-        await physical.get_by_label("Circuit name",exact=True).fill("Test oven")
-        await physical.get_by_label("Amps (marked on the handle)",exact=True).fill("50")
-        await physical.get_by_role("button",name="Save circuit",exact=True).click()
+        # An empty space opens the breaker editor. The drawing holds each circuit's name and amps.
+        await physical.locator('[data-slot="20"]').click()
+        form=physical.locator("#breaker-form")
+        await form.get_by_role("radio",name="Quad",exact=False).check(force=True)
+        # A populated draft handle outside a smaller shape must stay visible and editable.
+        await form.get_by_label("Circuit name for 22B",exact=True).fill("Draft lower circuit")
+        await form.get_by_label("Amps for 22B",exact=True).fill("15")
+        await form.get_by_role("radio",name="Tandem",exact=False).click(force=True)
+        await form.locator(".form-error").filter(has_text="outside the new breaker").wait_for()
+        assert await form.get_by_label("Circuit name for 22B",exact=True).input_value()=="Draft lower circuit"
+        await form.get_by_label("Circuit name for 22B",exact=True).fill("")
+        await form.get_by_label("Amps for 22B",exact=True).fill("")
+        await form.get_by_label("Circuit name for 20B",exact=True).fill("Test oven")
+        await form.get_by_label("Amps for 20B",exact=True).fill("50")
+        await form.get_by_text("Tie 20B and 22A",exact=False).click()
+        assert await form.get_by_label("Circuit name for 20B/22A",exact=True).input_value()=="Test oven"
+        assert await form.locator(".physical-handle [data-same]").inner_text()=="50"
+        await form.get_by_text("Part number and notes",exact=True).click()
+        await form.get_by_label("Part number",exact=True).fill("Q-TEST-50")
+        assert await form.locator("input:visible:not([type=radio]):not([type=checkbox]),button:visible,select:visible,summary,.breaker-type,.checkbox").evaluate_all("e=>e.every(x=>x.offsetHeight>=44)")
+        assert await physical.locator("dialog").evaluate("e=>e.scrollWidth<=e.clientWidth")
+        await form.get_by_label("Amps for 20A",exact=True).fill("15")
+        await form.get_by_role("button",name="Add breaker",exact=True).click()
+        await form.locator(".form-error").filter(has_text="Enter what 20A powers").wait_for()
+        await form.get_by_label("Amps for 20A",exact=True).fill("")
+        await form.get_by_role("button",name="Add breaker",exact=True).click()
         await physical.get_by_role("button",name="Circuit 20B/22A: Test oven",exact=True).wait_for()
         # To scale: a quad handle is half a space, a tie joins the oven's handles, and every target is at least 44px.
         quad_body=physical.get_by_role("button",name="Quad breaker · spaces 20/22",exact=True)
@@ -315,7 +356,7 @@ async def main():
         assert await physical.locator(".physical-body,.circuit-button,.unmapped-handle").evaluate_all("e=>e.every(x=>x.offsetWidth>=44&&x.offsetHeight>=44)")
         await quad_body.click()
         assert await physical.get_by_label("Part number",exact=True).input_value()=="Q-TEST-50"
-        await physical.get_by_role("button",name="Close",exact=True).click()
+        await physical.get_by_role("button",name="Cancel",exact=True).click()
         await physical.get_by_role("button",name="Realistic look",exact=True).click()
         assert await physical.locator(".board.realistic").count()==1
         # The button that switches back must stay readable (WCAG AA) on its own surface.
@@ -347,24 +388,68 @@ async def main():
         await physical.get_by_role("button",name="Panel",exact=True).click()
         physical.on("dialog",lambda d: asyncio.ensure_future(d.accept()))
         for space in ("24","26"):
-            await physical.get_by_role("button",name="+ Add breaker",exact=True).click()
-            await physical.get_by_label("Starting space",exact=True).fill(space)
-            await physical.get_by_label("Breaker type",exact=True).select_option("tandem")
-            await physical.get_by_role("button",name="Save breaker",exact=True).click()
-            await physical.get_by_role("button",name="Add circuit",exact=True).click()
-            await physical.get_by_label("Circuit name",exact=True).fill(f"Half in {space}")
-            await physical.get_by_role("button",name="Save circuit",exact=True).click()
+            await physical.locator(f'[data-slot="{space}"]').click()
+            await form.get_by_role("radio",name="Tandem",exact=False).check(force=True)
+            await form.get_by_label(f"Circuit name for {space}A",exact=True).fill(f"Half in {space}")
+            await form.get_by_label(f"Amps for {space}A",exact=True).fill("15")
+            await form.get_by_text("Part number and notes",exact=True).click()
+            await form.get_by_label("Part number",exact=True).fill(f"PART-{space}")
+            await form.get_by_label("Breaker notes",exact=True).fill(f"Hardware in {space}")
+            await form.get_by_role("button",name="Add breaker",exact=True).click()
             await physical.get_by_role("button",name=f"Circuit {space}A: Half in {space}",exact=True).wait_for()
         await physical.get_by_role("button",name="Tandem breaker · space 26",exact=True).click()
-        assert await physical.get_by_role("button",name="Convert to quad in").all_inner_texts()==["Convert to quad in 24/26","Convert to quad in 26/28"]
-        await physical.get_by_role("button",name="Convert to quad in 24/26",exact=True).click()
-        await physical.get_by_role("heading",name="Quad breaker · spaces 24/26",exact=True).wait_for()
-        await physical.get_by_role("button",name="Split into two tandems",exact=True).click()
-        await physical.get_by_role("heading",name="Tandem breaker · space 24",exact=True).wait_for()
-        await physical.get_by_role("button",name="Close",exact=True).click()
-        for space in ("24","26"):
+        await form.get_by_label("Circuit name for 26A",exact=True).fill("Renamed half")
+        await form.get_by_label("Part number",exact=True).fill("PART-26-UPDATED")
+        await form.get_by_label("Breaker notes",exact=True).fill("Updated hardware in 26")
+        await form.get_by_role("radio",name="Quad",exact=False).check(force=True)
+        assert await form.get_by_label("Spaces",exact=True).locator("option").all_inner_texts()==["24/26","26/28"]
+        await form.get_by_label("Spaces",exact=True).select_option("24")
+        assert await form.get_by_label("Circuit name for 24A",exact=True).input_value()=="Half in 24"
+        assert "The tandem breaker in space 24 becomes part of this one." in await form.locator(".breaker-changes").inner_text()
+        # Going back to the saved type restores the saved breaker, and keeps what was typed.
+        await form.get_by_role("radio",name="Tandem",exact=False).check(force=True)
+        assert await form.get_by_role("heading",name="Tandem breaker · space 26",exact=True).count()==1
+        assert await form.locator(".breaker-changes").inner_text()==""
+        assert await form.get_by_label("Circuit name for 26A",exact=True).input_value()=="Renamed half"
+        await form.get_by_role("radio",name="Quad",exact=False).check(force=True)
+        await form.get_by_label("Spaces",exact=True).select_option("24")
+        await form.get_by_role("button",name="Save breaker",exact=True).click()
+        await physical.get_by_role("button",name="Quad breaker · spaces 24/26",exact=True).click()
+        assert await form.get_by_label("Part number",exact=True).input_value()=="PART-26-UPDATED"
+        notes=await form.get_by_label("Breaker notes",exact=True).input_value()
+        assert "Updated hardware in 26" in notes and "Hardware in 24" in notes
+        assert "Part number recorded in 24: PART-24" in notes
+        assert notes.count("Hardware in 24")==1
+        # Details save the breaker first, and the circuit form leads back to it.
+        await form.get_by_label("Amps for 26A",exact=True).fill("20")
+        await form.get_by_role("button",name="Details for 26A",exact=False).click()
+        assert await physical.locator("#circuit-form").get_by_label("Circuit name",exact=True).input_value()=="Renamed half"
+        await physical.get_by_role("button",name="Edit breaker",exact=True).click()
+        assert await form.get_by_label("Amps for 26A",exact=True).input_value()=="20"
+        await form.get_by_role("radio",name="Tandem",exact=False).check(force=True)
+        await form.get_by_role("button",name="Save breaker",exact=True).click()
+        await physical.get_by_role("status").filter(has_text="Directory saved").wait_for()
+        for space,name in (("24","Half in 24"),("26","Renamed half")):
             assert await physical.get_by_role("button",name=f"Tandem breaker · space {space}",exact=True).count()==1
-            assert await physical.get_by_role("button",name=f"Circuit {space}A: Half in {space}",exact=True).count()==1
+            assert await physical.get_by_role("button",name=f"Circuit {space}A: {name}",exact=True).count()==1
+        # Same-name circuit records with differing ratings require confirmation and retain their history.
+        await physical.locator('[data-slot="28"]').click()
+        await form.get_by_role("radio",name="Quad",exact=False).check(force=True)
+        for position,amps in (("28B","50"),("30A","40")):
+            await form.get_by_label(f"Circuit name for {position}",exact=True).fill("Same oven")
+            await form.get_by_label(f"Amps for {position}",exact=True).fill(amps)
+        await form.get_by_role("button",name="Add breaker",exact=True).click()
+        await physical.get_by_role("button",name="Quad breaker · spaces 28/30",exact=True).click()
+        await form.get_by_text("Tie 28B and 30A",exact=False).click()
+        await form.locator(".breaker-changes").filter(has_text="Different recorded ratings").wait_for()
+        confirmations=[]
+        physical.on("dialog",lambda d: confirmations.append(d.message))
+        await form.get_by_role("button",name="Save breaker",exact=True).click()
+        await physical.get_by_role("button",name="Circuit 28B/30A: Same oven",exact=True).wait_for()
+        assert any("Different recorded amperage ratings" in msg and "50A" in msg and "40A" in msg for msg in confirmations)
+        saved=await physical.evaluate("""JSON.parse(localStorage.getItem('breakerboard-demo-v1'))""")
+        joined=next(c for b in saved["panels"][0]["breakers"] if b["slot"]==28 for c in b["circuits"] if c["handles"]==[1,2])
+        assert "50A" in joined["notes"] and "40A" in joined["notes"] and joined["verified"]==""
         await physical_context.close()
         assert not errors, errors
         print("PASS: full directory workflows, guided mapping, printing, photo upload/export/restore, read-only photo viewing, device/entity mapping, native entity details and optional live circuit monitors")

@@ -130,61 +130,112 @@ export function putCircuit(panel,draft) {
   if(i<0) target.circuits.push(c); else target.circuits[i]=c;
   return target;
 }
-// Where a quad that includes this tandem can start: its own space, or the one
-// above. The other two handles must be empty or belong to another tandem.
-export function quadStarts(panel,b) {
-  if(b.type!=="tandem")return [];
-  return [b.slot-2,b.slot].filter(start=>{
-    const other=start===b.slot?b.slot+2:start, at=panel.breakers.find(x=>breakerSlots(x).includes(other));
-    return start>=1 && start+2<=panel.spaces && (!at || at.type==="tandem");
+const blankCircuit = (handles,id=uid()) => ({id,handles,amps:"",name:"",notes:"",verified:"",fixtures:[]});
+// The spots a circuit uses: [space, half], where half is null for a full-size handle.
+const spotsOf = (b,c) => b.type==="standard" ? breakerSlots(b).map(n=>[n,null]) : c.handles.map(i=>[b.slot+2*Math.floor(i/2),i%2]);
+// Several circuits on one handle or tie become the first of them. The others'
+// fixtures and notes are kept, and their name and rating go in the notes.
+function mergeCircuits(circuits) {
+  const [first,...rest]=circuits, merged={...first,fixtures:circuits.flatMap(c=>c.fixtures),
+    name:circuits.find(c=>c.name.trim())?.name ?? "",amps:circuits.find(c=>c.amps!=="")?.amps ?? "",
+    notes:[first.notes,...rest.flatMap(c=>[c.name.trim() && (c.name!==first.name || c.amps!==first.amps)?`Also recorded here: ${c.name}${c.amps===""?"":` (${c.amps}A)`}`:"",c.notes])].filter(Boolean).join("\n")};
+  for(const key of ["power_entity_id","energy_entity_id"]) {
+    const linked=circuits.filter(c=>c[key]);
+    if(new Set(linked.map(c=>c[key])).size>1) throw new Error(`${linked.map(c=>c.name).join(" and ")} have different ${key.split("_")[0]} sensors. Remove one before joining them.`);
+    if(linked.length) merged[key]=linked[0][key];
+  }
+  return merged;
+}
+// Work out a breaker's new shape from the saved panel, without changing the
+// panel. A bigger type takes over the breakers it covers, a smaller one leaves
+// the rest as their own tandem, and a move needs empty spaces. `edits` are names
+// and amps typed for saved circuits; `extras` are new circuits and their spots.
+export function arrangeBreaker(panel,source,{type,span,slot,ties={}},{edits={},extras=[]}={}) {
+  const saved=panel.breakers.some(b=>b.id===source.id), same=type===source.type && span===source.span;
+  const target={...source,type,span,slot}, now=breakerSlots(target), own=breakerSlots(source), inside=n=>now.includes(n);
+  if(slot<1 || now.at(-1)>panel.spaces) throw new Error("There is not enough room on this side of the panel.");
+  const moving=!saved || (same && slot!==source.slot), shift=saved && moving?slot-source.slot:0;
+  if(!moving && !now.every(n=>own.includes(n)) && !own.every(inside)) throw new Error("Save the new type before you move this breaker.");
+  const others=panel.breakers.filter(b=>b.id!==source.id), covered=others.filter(b=>breakerSlots(b).some(inside));
+  for(const b of covered) {
+    const n=breakerSlots(b).find(inside);
+    if(moving) throw new Error(`Space ${n} is in use.`);
+    if(!breakerSlots(b).every(inside)) throw new Error(`Space ${n} is part of the breaker in ${breakerSlots(b).join("/")}.`);
+  }
+  const pool=[...(saved?[source]:[]),...covered].flatMap(b=>b.circuits.map(c=>({before:c,from:handleLabel(b,c.handles),c:{...c,...edits[c.id]},
+    spots:spotsOf(b,c).map(([n,half])=>[n+(b===source?shift:0),half])})));
+  const entered=extras.filter(x=>x.c.name.trim() || x.c.amps!=="");
+  const outside=entered.find(x=>!x.spots.some(([n])=>inside(n)));
+  if(outside) throw new Error(`Draft circuit "${outside.c.name || "Unnamed"}" is outside the new breaker. Clear its name and amps first, or choose a shape that includes it.`);
+  pool.push(...entered.map(x=>({c:x.c,spots:x.spots})));
+  const handlesFor=spots=>[...new Set(spots.filter(([n])=>inside(n)).flatMap(([n,half],_,all)=>{
+    if(type==="standard") return now.map((_,i)=>i);
+    if(type==="tandem") return [half ?? 0];
+    const k=now.indexOf(n); // A double-pole breaker's circuit goes to the tied middle handles of a quad.
+    return half===null?(all.length>1?[1,2]:[2*k]):[2*k+half];
+  }))].sort((a,b)=>a-b);
+  const kept=pool.map(x=>({...x,handles:handlesFor(x.spots)})).filter(x=>x.handles.length).sort((a,b)=>a.handles[0]-b.handles[0]);
+  const tied=pair=>kept.some(x=>pair.every(i=>x.handles.includes(i)));
+  const inner=type==="quad" && (ties.inner ?? tied([1,2])), outer=type==="quad" && (ties.outer ?? tied([0,3]));
+  const groups=type==="standard"?[now.map((_,i)=>i)]:type==="tandem"?[[0],[1]]:[...(outer?[[0,3]]:[[0],[3]]),...(inner?[[1,2]]:[[1],[2]])];
+  const merged=[], ratingConflicts=[], circuits=groups.sort((a,b)=>a[0]-b[0]).map(handles=>{
+    // Saved circuits come first, so a join keeps the ID that fixtures and history belong to.
+    const here=kept.filter(x=>handles.includes(x.handles[0])).sort((a,b)=>!a.before-!b.before);
+    if(!here.length) return blankCircuit(handles);
+    const c={...mergeCircuits(here.map(x=>x.c)),handles};
+    const records=here.flatMap(x=>{
+      const position=x.from || x.spots.map(([n,h])=>n+(h===null?"":h?"B":"A")).join("/");
+      const current={name:x.c.name,position,amps:x.c.amps};
+      return x.before && x.before.amps!==x.c.amps?[{name:x.before.name,position,amps:x.before.amps},current]:[current];
+    }).filter(x=>x.amps!=="");
+    if(here.length>1 && new Set(records.map(x=>x.amps)).size>1) {
+      ratingConflicts.push({id:c.id,records});
+      c.notes=[c.notes,`Recorded ratings before joining: ${records.map(x=>`${x.name || "Unnamed"} (${x.position}): ${x.amps}A`).join("; ")}`].filter(Boolean).join("\n");
+    }
+    if(here.length>1 || (here[0].before && here[0].from!==handleLabel(target,handles))) c.verified="";
+    for(const x of here.slice(1)) if(x.before) merged.push({name:x.before.name,from:x.from,into:c.id});
+    return c;
   });
-}
-// Convert two adjacent tandem records without guessing any tied circuit.
-export function promoteTandem(panel,id,start=panel.breakers.find(b=>b.id===id)?.slot) {
-  const chosen=panel.breakers.find(b=>b.id===id);
-  if(!chosen || chosen.type!=="tandem" || ![chosen.slot-2,chosen.slot].includes(start) || start<1 || start+2>panel.spaces)
-    throw new Error("A quad needs two adjacent spaces on the same side.");
-  if(!quadStarts(panel,chosen).includes(start))throw new Error("The next same-side space is occupied by another breaker.");
-  const at=slot=>panel.breakers.find(x=>x.slot===slot), b=at(start)||chosen, next=at(start+2);
-  if(b===next) { // Only the lower half is recorded; its circuits keep their positions.
-    b.slot=start;b.circuits.forEach(c=>{c.handles=c.handles.map(h=>h+2);});
-  } else if(next) {
-    if(b.part_number && next.part_number && b.part_number!==next.part_number)
-      throw new Error("These breakers have different part numbers. Correct them before combining.");
-    b.part_number=b.part_number||next.part_number;
-    b.notes=[b.notes,next.notes].filter(Boolean).join("\n");
-    b.circuits.push(...next.circuits.map(c=>({...c,handles:c.handles.map(h=>h+2)})));
-    panel.breakers=panel.breakers.filter(x=>x!==next);
+  const split=new Map();
+  // Both halves of a quad are real hardware, so the other one stays even without a labeled circuit.
+  if(saved && !moving && source.type==="quad") for(const n of own) if(!inside(n)) split.set(n,newBreaker(n,"tandem"));
+  for(const x of pool) if(x.before && !x.spots.some(([n])=>inside(n))) {
+    const [n,half]=x.spots[0];
+    if(!split.has(n)) split.set(n,newBreaker(n,"tandem"));
+    split.get(n).circuits.push({...x.c,handles:[half ?? 0]});
   }
-  b.type="quad";b.span=2;return b;
+  return {breaker:{...target,...breakerMetadata(source,covered),circuits},others:[...others.filter(b=>!covered.includes(b)),...split.values()],covered,split:[...split.values()],merged,ratingConflicts,ties:{inner,outer}};
 }
-// The reverse: each half of an untied quad becomes its own tandem. Hardware
-// details stay with the upper one, and every circuit keeps its position.
-export function splitQuad(panel,id) {
-  const b=panel.breakers.find(b=>b.id===id);
-  if(!b || b.type!=="quad")throw new Error("Only a quad can be split into two tandems.");
-  const tied=b.circuits.find(c=>c.handles.length>1);
-  if(tied)throw new Error(`${tied.name} uses tied handles ${handleLabel(b,tied.handles)}. Open that circuit and assign it one handle first.`);
-  const lower=b.circuits.filter(c=>c.handles[0]>1).map(c=>({...c,handles:[c.handles[0]-2]}));
-  b.circuits=b.circuits.filter(c=>c.handles[0]<2);b.type="tandem";b.span=1;
-  panel.breakers.push({...newBreaker(b.slot+2,"tandem"),circuits:lower});
-  return b;
-}
-// An explicit merge of two recorded halves into one tied circuit preserves
-// fixtures and notes; conflicting monitor IDs must be reconciled by the user.
-export function combineQuadCircuits(b,handles) {
-  if(b.type!=="quad" || ![[1,2],[0,3]].some(h=>h.join(",")===handles.join(",")))
-    throw new Error("Choose the inner or outer tied pair.");
-  const [a,z]=handles.map(h=>b.circuits.find(c=>c.handles.length===1&&c.handles[0]===h));
-  if(!a || !z)throw new Error("Both handles must have separate recorded circuits.");
-  if(a.amps!==z.amps)throw new Error("Confirm the same marked amperage on both handles before combining.");
-  const merged={...a,handles,verified:"",fixtures:[...a.fixtures,...z.fixtures],
-    notes:[a.notes,`Combined recording: ${z.name}`,z.notes].filter(Boolean).join("\n")};
-  for(const key of ["power_entity_id","energy_entity_id"]){
-    if(a[key]&&z[key]&&a[key]!==z[key])throw new Error("Resolve the different circuit monitor IDs before combining.");
-    if(!merged[key]&&z[key])merged[key]=z[key];
+// Edit the selected breaker's metadata separately from inherited details. Never
+// overwrite the other breakers' history when the editor changes shape.
+export function breakerMetadata(source,covered) {
+  let {part_number,notes}=source;
+  for(const b of covered) {
+    if(b.part_number && part_number && b.part_number!==part_number) notes=[notes,`Part number recorded in ${breakerSlots(b).join("/")}: ${b.part_number}`].filter(Boolean).join("\n");
+    part_number=part_number || b.part_number; notes=[notes,b.notes].filter(Boolean).join("\n");
   }
-  b.circuits=b.circuits.filter(c=>c!==a&&c!==z);b.circuits.push(merged);return merged;
+  return {part_number,notes};
+}
+// Every starting space where this breaker could have the given type, or why there is none.
+export function breakerStarts(panel,source,type,span) {
+  const starts=[]; let reason="";
+  for(let slot=1;slot<=panel.spaces;slot++) {
+    try { arrangeBreaker(panel,source,{type,span,slot}); starts.push(slot); }
+    catch(err) { if(slot===source.slot) reason=err.message; }
+  }
+  return {starts,reason};
+}
+// Turn a draft into a record: unused handles hold no circuit, and a named one needs its rating.
+export function finishBreaker(b,savedIds=[]) {
+  const circuits=[];
+  for(const c of b.circuits) {
+    const name=c.name.trim(), at=handleLabel(b,c.handles);
+    if(!name && c.amps==="" && !savedIds.includes(c.id)) continue;
+    if(!name) throw new Error(savedIds.includes(c.id)?`${at} needs a name. To remove its circuit, open Details and choose Delete circuit.`:`Enter what ${at} powers.`);
+    if(!Number.isInteger(c.amps) || c.amps<1 || c.amps>1200) throw new Error(`Enter the amps marked on the handle for ${at}.`);
+    circuits.push({...c,name});
+  }
+  return {...b,circuits};
 }
 export function validate(document, legacy=false) {
   const check = (ok,text) => { if (!ok) throw new Error(text); };

@@ -6,7 +6,7 @@
   breakers, tandem halves, invalid imports, competing saves, failed disk writes
   and persistence across repository reloads.
 - [x] Frontend unit tests: search, numbering, import validation and escaped print output.
-- [x] Browser smoke: fixture edit, save/reload, placement rejection, phone viewport,
+- [x] Browser smoke: fixture edit, save/reload, discarding a draft, undoing a delete, phone viewport,
   print view/PDF, read-only display.
 - [x] Version 0.2.0 browser checks: fixture batches, duplication, room suggestions,
   verification queue, date invalidation, print templates, mm sizing and preferences.
