@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {sample} from "../demo/sample.js";
-import {allFixtures,panelCircuits,rawCircuits,newBreaker} from "../custom_components/breakerboard/frontend/core.js";
+import {allFixtures,panelCircuits,rawCircuits,newBreaker,needsVerification,validate} from "../custom_components/breakerboard/frontend/core.js";
 
 const registry=new Map();
 globalThis.customElements={get:key=>registry.get(key),define:(key,c)=>registry.set(key,c)};
@@ -100,4 +100,86 @@ test("declining a mismatched rating confirmation does not commit the draft", asy
     const result=a.selectedPanel.breakers.find(b=>b.id===first.id).circuits[0];
     assert.match(result.notes,/50A/);assert.match(result.notes,/40A/);
   } finally {globalThis.confirm=original;}
+});
+
+function verifiedBreakerEditor(t, type="tandem") {
+  const a=app(), b=newBreaker(20,type), date="2026-12-01";
+  const circuit=(id,handles)=>({id,handles,name:id,amps:15,notes:"Circuit notes",verified:date,
+    fixtures:[{id:`fixture-${id}`,room:"Kitchen",name:"Outlet",kind:"outlet",notes:"",area_id:"kitchen",entity_id:"switch.test"}],
+    power_entity_id:"sensor.test_power"});
+  b.circuits=[circuit("verified-a",[0]),circuit("verified-b",type==="quad"?[2]:[1])];
+  a.selectedPanel.breakers.push(b);
+  a.breakerDialog(b);
+  // Use the real readBreakerForm and saveBreaker with a minimal FormData adapter.
+  const form=new Map(), query=a.shadowRoot.querySelector.bind(a.shadowRoot), original=globalThis.FormData;
+  a.shadowRoot.querySelector=s=>s==="#breaker-form"?form:query(s);
+  globalThis.FormData=class {constructor(source){assert.equal(source,form);}get(key){return form.get(key)??null;}};
+  t.after(()=>{globalThis.FormData=original;});
+  const fill=()=>{
+    form.clear();
+    a.editor.value.circuits.forEach((c,i)=>{form.set(`name-${i}`,c.name);form.set(`amps-${i}`,String(c.amps));});
+    form.set("part_number",a.editor.fields.part_number??a.editor.source.part_number);
+    form.set("breaker_notes",a.editor.fields.notes??a.editor.source.notes);
+  };
+  fill();
+  a.commit=async candidate=>{a.doc=validate(candidate);return true;};
+  return {a,b,date,form,fill};
+}
+
+for(const [description,changes] of [
+  ["name only",{"name-0":"Renamed circuit"}],
+  ["amperage only",{"amps-0":"60"}],
+  ["name and amperage",{"name-0":"Renamed circuit","amps-0":"60"}],
+]) test(`breaker editor clears verification for ${description} on save`,async t=>{
+  const {a,b,date,form}=verifiedBreakerEditor(t), before=structuredClone(b.circuits[0]);
+  for(const [key,value] of Object.entries(changes)) form.set(key,value);
+  assert.equal(await a.saveBreaker(),true);
+  const result=rawCircuits(a.selectedPanel).find(c=>c.id===before.id);
+  assert.deepEqual(result,{...before,name:changes["name-0"]??before.name,
+    amps:Number(changes["amps-0"]??before.amps),verified:""});
+  assert.equal(rawCircuits(a.selectedPanel).find(c=>c.id==="verified-b").verified,date);
+  assert.ok(needsVerification(a.selectedPanel).some(c=>c.id===before.id));
+  assert.equal(b.circuits[0].verified,date,"the saved source is not mutated by the draft");
+});
+
+test("name and amps edits stay unverified after arranging and splitting a breaker",async t=>{
+  const {a,date,form,fill}=verifiedBreakerEditor(t,"quad");
+  form.set("name-2","Edited lower circuit");form.set("amps-2","60");
+  a.readBreakerForm();
+  assert.equal(a.editor.value.circuits.find(c=>c.id==="verified-b").verified,"");
+  a.editor.shape={type:"tandem",span:1,slot:20,ties:{}};
+  a.arrange();fill();
+  assert.equal(a.editor.plan.split[0].circuits.find(c=>c.id==="verified-b").verified,"");
+  assert.equal(a.editor.value.circuits.find(c=>c.id==="verified-a").verified,date);
+  a.editor.shape={type:"quad",span:2,slot:20,ties:{}};
+  a.arrange();fill();
+  assert.equal(a.editor.value.circuits.find(c=>c.id==="verified-b").verified,"");
+  assert.match(a.breakerChanges().join(" "),/Edited lower circuit.*need checking again/);
+  a.editor.shape={type:"tandem",span:1,slot:20,ties:{}};
+  a.arrange();fill();
+  assert.equal(await a.saveBreaker(),true);
+  const saved=rawCircuits(a.selectedPanel).find(c=>c.id==="verified-b");
+  assert.equal(saved.verified,"");
+  assert.equal(saved.name,"Edited lower circuit");
+  assert.equal(saved.amps,60);
+  assert.equal(rawCircuits(a.selectedPanel).find(c=>c.id==="verified-a").verified,date);
+});
+
+test("unchanged labels and hardware-only edits keep verification dates",async t=>{
+  const {a,date,form}=verifiedBreakerEditor(t);
+  form.set("amps-0","015"); // Same numeric rating.
+  form.set("part_number","NEW-PART");form.set("breaker_notes","Hardware only");
+  assert.equal(await a.saveBreaker(),true);
+  const saved=a.selectedPanel.breakers.find(b=>b.slot===20);
+  assert.equal(saved.part_number,"NEW-PART");assert.equal(saved.notes,"Hardware only");
+  assert.deepEqual(saved.circuits.map(c=>c.verified),[date,date]);
+});
+
+test("discarding an edited breaker does not clear saved verification",t=>{
+  const {a,b,date,form}=verifiedBreakerEditor(t);
+  form.set("name-0","Discard this");a.readBreakerForm();
+  assert.equal(a.editor.value.circuits[0].verified,"");
+  a.closeDialog();
+  assert.equal(b.circuits[0].name,"verified-a");
+  assert.equal(b.circuits[0].verified,date);
 });
