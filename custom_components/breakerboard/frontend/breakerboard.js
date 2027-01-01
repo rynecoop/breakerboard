@@ -1,8 +1,8 @@
 import {escapeHTML as h, uid, label, rooms, matches, validate, kinds, printHTML,
-  roomNames, numberedFixtures, copyFixture, needsVerification, localDate, printPresets, printOptions, areaFor, areaRooms, panelCircuits, breakerSlots, handleSets, handlePosition, handleLabel, projectCircuit, newBreaker, putCircuit, removeCircuit, arrangeBreaker, breakerStarts, finishBreaker, breakerMetadata} from "./core.js?v=0.6.0";
-import {photoIds,makeBackup,parseBackup,preparePhoto,monitorCompatible,monitorReading,MAX_BACKUP_BYTES} from "./media.js?v=0.6.0";
+  roomNames, numberedFixtures, copyFixture, needsVerification, localDate, printPresets, printOptions, areaFor, areaRooms, panelCircuits, breakerSlots, handleSets, handlePosition, handleLabel, projectCircuit, newBreaker, putCircuit, removeCircuit, arrangeBreaker, breakerStarts, finishBreaker, breakerMetadata} from "./core.js?v=0.6.1";
+import {photoIds,makeBackup,parseBackup,preparePhoto,monitorCompatible,monitorReading,MAX_BACKUP_BYTES} from "./media.js?v=0.6.1";
 
-const styleURL = new URL("./style.css?v=0.6.0", import.meta.url).href;
+const styleURL = new URL("./style.css?v=0.6.1", import.meta.url).href;
 const clone = value => structuredClone(value);
 // A breaker is the device you can pull out; a circuit is what one handle, or a tied set of handles, controls.
 const breakerName = b => b.type==="standard" ? ["Single-pole","Double-pole","Triple-pole"][b.span-1] : b.type==="tandem" ? "Tandem" : "Quad";

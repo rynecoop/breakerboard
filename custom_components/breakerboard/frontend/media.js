@@ -1,4 +1,4 @@
-import {validate,migrate,allFixtures} from "./core.js?v=0.6.0";
+import {validate,migrate,allFixtures} from "./core.js?v=0.6.1";
 
 export const MAX_BACKUP_BYTES=64*1024*1024;
 export const photoIds = document => [...new Set(allFixtures(document).map(f=>f.photo_id).filter(Boolean))];

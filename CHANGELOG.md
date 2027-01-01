@@ -1,11 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.6.1
 
 - Clear a circuit's verification date when its name or amperage changes in the visual breaker editor, including edits retained across shape changes. The circuit returns to the mapping review queue; unchanged circuits, fixture links and hardware details are preserved.
 - Thanks to **Lyle Troxell (@lyle)** for the visual breaker editor ([#17](https://github.com/rynecoop/breakerboard/pull/17)), and to the PR #19 code review for identifying this regression ([finding](https://github.com/rynecoop/breakerboard/pull/19#discussion_r5092224473)).
 
 **Upgrade notice:** Schema 3 is unchanged. This fix does not automatically clear dates already made stale by earlier edits; recheck any circuits edited in the v0.6.0 breaker editor.
+
+- Clear breaker-editor verification on name or amperage changes
 
 ## 0.6.0
 
