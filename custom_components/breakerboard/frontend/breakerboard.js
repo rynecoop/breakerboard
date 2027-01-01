@@ -263,11 +263,13 @@ class BreakerBoard extends HTMLElement {
     e.value.circuits.forEach((c,i)=>{
       const name=String(data.get(`name-${i}`) ?? ""), typed=String(data.get(`amps-${i}`) ?? "").trim(), amps=typed?Number(typed):"";
       if(name===c.name && amps===c.amps) return;
-      const extra=e.extras.find(x=>x.c.id===c.id);
-      if(e.savedIds.includes(c.id)) e.edits[c.id]={name,amps};
-      else if(extra) Object.assign(extra.c,{name,amps});
-      else e.extras.push({c:{...c,name,amps},spots:e.value.type==="standard"?breakerSlots(e.value).map(n=>[n,null]):c.handles.map(n=>[e.value.slot+2*Math.floor(n/2),n%2])});
-      Object.assign(c,{name,amps});
+      // A changed label or rating needs to be checked again. Keep the cleared
+      // date in the edits as well as the draft so arrange() cannot restore it.
+      const edit={name,amps,verified:""}, extra=e.extras.find(x=>x.c.id===c.id);
+      if(e.savedIds.includes(c.id)) e.edits[c.id]=edit;
+      else if(extra) Object.assign(extra.c,edit);
+      else e.extras.push({c:{...c,...edit},spots:e.value.type==="standard"?breakerSlots(e.value).map(n=>[n,null]):c.handles.map(n=>[e.value.slot+2*Math.floor(n/2),n%2])});
+      Object.assign(c,edit);
     });
     for(const [key,name] of [["part_number","part_number"],["notes","breaker_notes"]]) {
       const text=String(data.get(name) ?? "");

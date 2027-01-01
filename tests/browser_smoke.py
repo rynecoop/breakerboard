@@ -12,6 +12,72 @@ from PIL import Image
 OUT = Path(__file__).resolve().parents[1] / ".verification"
 
 
+async def check_breaker_verification(browser, base, errors):
+    """A verified circuit edited through its breaker must rejoin the mapping queue."""
+    context = await browser.new_context(viewport={"width": 1440, "height": 1100})
+    try:
+        page = await context.new_page()
+        page.on("pageerror", lambda err: errors.append(str(err)))
+        await page.goto(base)
+        await page.get_by_role("heading", name="Main panel", exact=True).wait_for()
+        await page.get_by_role("button", name="Got it", exact=True).click()
+        breaker = page.get_by_role("button", name="Single-pole breaker · space 1", exact=True)
+        form = page.locator("#breaker-form")
+        async def saved_circuit(cid):
+            return await page.evaluate("""cid => JSON.parse(localStorage.getItem('breakerboard-demo-v1'))
+                .panels[0].breakers.flatMap(b => b.circuits).find(c => c.id === cid)""", cid)
+        async def save_breaker():
+            await form.get_by_role("button", name="Save breaker", exact=True).click()
+            await page.get_by_role("status").filter(has_text="Directory saved").wait_for()
+        await breaker.click()
+        await form.get_by_text("Part number and notes", exact=True).click()
+        await form.get_by_label("Part number", exact=True).fill("VERIFICATION-TEST")
+        await save_breaker()
+        before = await saved_circuit("c-1")
+        assert before["verified"], before
+        sibling = await saved_circuit("c-5")
+        # Discarding a draft leaves the saved label and verification untouched.
+        await breaker.click()
+        await form.get_by_label("Circuit name for 1", exact=True).fill("Discarded label")
+        page.once("dialog", lambda d: asyncio.ensure_future(d.accept()))
+        await form.get_by_role("button", name="Cancel", exact=True).click()
+        assert await saved_circuit("c-1") == before
+        # Save a name-only edit and ensure its fixtures, IDs and links are unchanged.
+        await breaker.click()
+        await form.get_by_label("Circuit name for 1", exact=True).fill("Renamed counter")
+        await save_breaker()
+        assert await saved_circuit("c-1") == {**before, "name": "Renamed counter", "verified": ""}
+        assert await saved_circuit("c-5") == sibling
+        await page.reload()
+        await page.get_by_role("button", name="Circuit 1: Renamed counter", exact=True).filter(has_text="Not checked").wait_for()
+        await page.get_by_role("button", name="Check labels", exact=True).click()
+        await page.locator(".result").filter(has_text="Renamed counter").filter(has_text="Unverified").wait_for()
+        # Explicitly recheck, then change only the amps using the save-and-open-Details path.
+        await page.locator(".result").filter(has_text="Renamed counter").click()
+        await page.locator("details").filter(has=page.get_by_text("Notes and checked date", exact=True)).evaluate("e => e.open = true")
+        await page.get_by_role("button", name="I checked this today", exact=True).click()
+        await page.get_by_role("button", name="Save circuit", exact=True).click()
+        await page.get_by_role("status").filter(has_text="Directory saved").wait_for()
+        rechecked = await saved_circuit("c-1")
+        assert rechecked["verified"]
+        await page.get_by_role("button", name="Panel", exact=True).click()
+        await breaker.click()
+        await form.get_by_label("Amps for 1", exact=True).fill("60")
+        page.once("dialog", lambda d: asyncio.ensure_future(d.accept()))
+        await form.get_by_role("button", name="Details for 1", exact=False).click()
+        await page.locator("#circuit-form").wait_for()
+        assert await page.get_by_label("Mapping verified on (leave blank until checked)").input_value() == ""
+        assert await saved_circuit("c-1") == {**rechecked, "amps": 60, "verified": ""}
+        await page.get_by_role("button", name="Cancel", exact=True).click()
+        # Undo restores the previous saved record, including its verification date.
+        await page.get_by_role("button", name="Undo", exact=True).click()
+        await page.get_by_role("status").filter(has_text="Directory saved").wait_for()
+        assert await saved_circuit("c-1") == rechecked
+        print("PASS: breaker name/amps invalidate verification, mapping queue, recheck, cancel, metadata and undo")
+    finally:
+        await context.close()
+
+
 async def main():
     OUT.mkdir(exist_ok=True)
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(OUT.parent)))
@@ -23,6 +89,7 @@ async def main():
         page = await context.new_page()
         errors = []
         page.on("pageerror", lambda err: errors.append(str(err)))
+        await check_breaker_verification(browser, base, errors)
         await page.goto(base)
         await page.get_by_role("heading", name="Main panel", exact=True).wait_for()
         # Home Assistant assigns its own panel metadata to custom elements.
