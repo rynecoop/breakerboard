@@ -1,8 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.6.2
 
 - Added an optional automatic-update blueprint for scheduled stable BreakerBoard releases through HACS or Marketplace. Backup before installation defaults to on, and restarting all of Home Assistant is explicitly opt-in. Import from the README; existing directory data and manual update behavior are unchanged.
+
+- Prepare validated automatic update release: README.md
+- Include automation blueprint changes in validated patch releases
+- Prepare validated automatic update release: .github/workflows/checks.yml
+- Exercise automatic updates in real Home Assistant runtime
+- Add opt-in automatic updates: .github/workflows/checks.yml
+- Add opt-in automatic updates: README.md
+- Add opt-in automatic updates: tests/auto_update_blueprint.py
+- Add opt-in automatic updates: blueprints/automation/breakerboard_auto_update.yaml
 
 ## 0.6.1
 
