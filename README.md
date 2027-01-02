@@ -330,7 +330,7 @@ python3 tests/browser_smoke.py
 
 ### Releasing
 
-Stable patch releases are automatic outside an active beta series. When a change to `custom_components/` reaches `main` and
+Stable patch releases are automatic outside an active beta series. When a change to `custom_components/` or `blueprints/automation/` reaches `main` and
 the Checks workflow passes, **Auto release** bumps the patch version in every
 file, adds a CHANGELOG entry from the commit messages, tags `vX.Y.Z` and
 publishes a GitHub release with the install ZIP. The Marketplace (or HACS) then offers the update.
