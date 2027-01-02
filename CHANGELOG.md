@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added an optional automatic-update blueprint for scheduled stable BreakerBoard releases through HACS or Marketplace. Backup before installation defaults to on, and restarting all of Home Assistant is explicitly opt-in. Import from the README; existing directory data and manual update behavior are unchanged.
+
 ## 0.6.1
 
 - Clear a circuit's verification date when its name or amperage changes in the visual breaker editor, including edits retained across shape changes. The circuit returns to the mapping review queue; unchanged circuits, fixture links and hardware details are preserved.

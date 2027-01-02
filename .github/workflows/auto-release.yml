@@ -1,6 +1,6 @@
 name: Auto release
 # After Checks pass on main, publish a new patch release if the integration
-# itself (custom_components/) changed since the last release. Doc, test and CI
+# itself (custom_components/) or its automation blueprints changed since the last release. Doc, test and CI
 # changes do not release. Add [skip release] to a commit message to hold one
 # back. A prepared beta or stable promotion requires an explicit marker on
 # the exact main commit that passed Checks; normal auto-release is held during beta.
@@ -51,7 +51,7 @@ jobs:
           range="${last:+$last..}HEAD"
           base="${last:-$(git hash-object -t tree /dev/null)}"
           changed=false
-          if [ -n "$(git diff --name-only "$base" HEAD -- custom_components)" ]; then
+          if [ -n "$(git diff --name-only "$base" HEAD -- custom_components blueprints/automation)" ]; then
             changed=true
           fi
           current=$(python -c "import json;print(json.load(open('custom_components/breakerboard/manifest.json'))['version'])")

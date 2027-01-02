@@ -18,6 +18,10 @@ jobs:
           node-version: "22"
       - run: python -m pip install Pillow
       - run: python -m unittest discover -s tests -p 'test_*.py'
+      - name: Test automatic update blueprint
+        run: |
+          python -m pip install 'PyYAML>=6,<7' 'Jinja2>=3.1,<4'
+          python tests/auto_update_blueprint.py
       - run: npm test
       - run: python -m compileall -q custom_components
       - run: python scripts/package_release.py
@@ -57,6 +61,7 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m venv .runtime-env
       - run: .runtime-env/bin/python -m pip install 'homeassistant==${{ matrix.homeassistant }}'
+      - run: .runtime-env/bin/python tests/auto_update_runtime.py
       - run: .runtime-env/bin/python tests/runtime_smoke.py
       - name: Install and upgrade actual published release ZIPs
         if: ${{ hashFiles('tests/upgrade_smoke.py') != '' }}
